@@ -1,0 +1,36 @@
+# Entornos virtuales (equivalente a node_modules o vendor)
+venv/
+.venv/
+env/
+ENV/
+
+# Caché y archivos compilados de Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Variables de entorno y secretos (claves API, contraseñas de BD)
+.env
+.env.local
+.env.*.local
+
+# Bases de datos locales (SQLite)
+*.db
+*.sqlite3
+
+# IDEs y editores de código
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Testing, logs y cobertura
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# Archivos propios del sistema operativo
+.DS_Store
+Thumbs.db
