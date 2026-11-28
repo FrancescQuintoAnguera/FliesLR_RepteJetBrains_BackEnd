@@ -99,6 +99,42 @@ Authorization: Bearer <access_token>
 
 Les puntuacions noves comencen a `0`.
 
+## Classes
+
+Els professors poden crear i gestionar classes. Cada classe té dos valors independents: una `id` UUID generada pel backend i un `name` de lectura humana. La `id` mai és el nom de la classe. Els estudiants s'hi inscriuen amb el nom i la contrasenya de la classe, mentre que la `id` s'utilitza en URL i en el camp `class_id` de les tasques. Les contrasenyes es guarden amb PBKDF2-SHA256 i no es retornen per l'API.
+
+Exemple de creació (professor):
+
+```json
+POST /api/classes
+{
+  "name": "1r ESO A",
+  "password": "classe123"
+}
+```
+
+Exemple d'inscripció (estudiant):
+
+```json
+POST /api/classes/join
+{
+  "name": "1r ESO A",
+  "password": "classe123"
+}
+```
+
+Endpoints disponibles:
+
+- `POST /api/classes`: crea una classe (professor).
+- `GET /api/classes`: llista les classes gestionades o inscrites segons el rol.
+- `GET /api/classes/{class_id}`: consulta una classe accessible.
+- `PUT /api/classes/{class_id}`: modifica nom i/o contrasenya (professor propietari).
+- `DELETE /api/classes/{class_id}`: elimina una classe (professor propietari).
+- `POST /api/classes/join`: inscriu un estudiant amb nom i contrasenya.
+- `DELETE /api/classes/{class_id}/membership`: permet abandonar una classe.
+
+Les tasques han d'indicar `class_id`. Els estudiants només poden consultar i lliurar tasques de les classes on estan inscrits.
+
 ## Tasques i exercicis
 
 Només els usuaris amb rol `teacher` poden crear, editar i corregir tasques. El total de punts ha de ser la suma dels exercicis i cada tasca necessita una data límit amb zona horària. Els exercicis són programes visuals estructurats com a nodes i connexions. El docent defineix una representació inicial i una representació de referència privada. Els estudiants veuen l'enunciat i l'estat inicial, però mai la referència. La correcció i la puntuació les fa el professor; no hi ha cap avaluador d'IA.
@@ -111,6 +147,7 @@ Cada bloc té un `id` opac i únic generat per l'editor per identificar aquella 
 
 ```json
 {
+  "class_id": "<id de la classe>",
   "title": "Variables i operacions",
   "description": "Practica els conceptes bàsics",
   "total_points": 10,
@@ -179,6 +216,7 @@ La data de l'exemple és només orientativa: `due_at` ha de ser posterior a l'ho
 
 - `GET /api/tasks`: llista les tasques disponibles.
 - `GET /api/tasks/{task_id}`: consulta una tasca.
+- `DELETE /api/tasks/{task_id}`: elimina una tasca (docent propietari); només es permet si no té lliuraments. Si ja n'hi ha, retorna `409 Conflict` per conservar l'historial.
 
 Les representacions de referència s'inclouen només en les respostes destinades als docents, mai en les vistes dels estudiants.
 

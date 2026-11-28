@@ -19,6 +19,7 @@ def create_database() -> None:
     Base.metadata.create_all(bind=engine)
     migrations = {
         "users": {"score": "INTEGER NOT NULL DEFAULT 0"},
+        "tasks": {"class_id": "VARCHAR"},
         "exercises": {
             "learning_objective": "TEXT NOT NULL DEFAULT ''",
             "starter_representation": "JSON NOT NULL DEFAULT '{}'",

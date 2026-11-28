@@ -1,7 +1,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models.domain import ExerciseSubmission, Task, TaskSubmission, User
+from app.models.domain import ClassEnrollment, ExerciseSubmission, Task, TaskSubmission, User
 
 
 class TaskRepository:
@@ -12,9 +12,17 @@ class TaskRepository:
         statement = select(Task).where(Task.id == task_id).options(selectinload(Task.exercises))
         return self.database.scalar(statement)
 
-    def get_all(self) -> list[Task]:
-        statement = select(Task).options(selectinload(Task.exercises)).order_by(Task.due_at, Task.id)
-        return list(self.database.scalars(statement))
+    def get_all(self, *, created_by_id: str | None = None, enrolled_user_id: str | None = None) -> list[Task]:
+        statement = select(Task).options(selectinload(Task.exercises))
+        if created_by_id is not None:
+            statement = statement.where(Task.created_by_id == created_by_id)
+        if enrolled_user_id is not None:
+            statement = (
+                statement.join(ClassEnrollment, ClassEnrollment.class_id == Task.class_id)
+                .where(ClassEnrollment.user_id == enrolled_user_id)
+            )
+        statement = statement.order_by(Task.due_at, Task.id)
+        return list(self.database.scalars(statement).unique())
 
     def create(self, task: Task) -> Task:
         self.database.add(task)
@@ -24,6 +32,10 @@ class TaskRepository:
     def update(self, task: Task) -> Task:
         self.database.commit()
         return self.get_by_id(task.id) or task
+
+    def delete(self, task: Task) -> None:
+        self.database.delete(task)
+        self.database.commit()
 
     def has_submissions(self, task_id: str) -> bool:
         statement = select(TaskSubmission.id).where(TaskSubmission.task_id == task_id).limit(1)

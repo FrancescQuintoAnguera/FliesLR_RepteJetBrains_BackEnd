@@ -54,6 +54,44 @@ class UserResponse(BaseModel):
     score: int
 
 
+class ClassCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class ClassUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+
+
+class ClassJoin(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class ClassEnrollmentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+
+
+class ClassResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    teacher_id: str
+    created_at: datetime
+    student_ids: list[str] = Field(default_factory=list)
+
+
+class JoinedClassResponse(BaseModel):
+    id: str
+    name: str
+    joined_at: datetime
+
+
 class UserScoreResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -138,6 +176,7 @@ class ExerciseInput(BaseModel):
 
 
 class TaskWrite(BaseModel):
+    class_id: str | None = None
     title: str = Field(min_length=1, max_length=160)
     description: str = Field(default="", max_length=10000)
     total_points: int = Field(gt=0)
@@ -175,6 +214,7 @@ class ExerciseStudentResponse(BaseModel):
 
 class TaskTeacherResponse(BaseModel):
     id: str
+    class_id: str | None
     title: str
     description: str
     total_points: int
@@ -186,6 +226,7 @@ class TaskTeacherResponse(BaseModel):
 
 class TaskStudentResponse(BaseModel):
     id: str
+    class_id: str | None
     title: str
     description: str
     total_points: int

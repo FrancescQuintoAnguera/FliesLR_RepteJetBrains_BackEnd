@@ -2,10 +2,13 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.domain import (
+    Class,
+    ClassEnrollment,
     Exercise,
     ExerciseSubmission,
     ScoreTransaction,
@@ -44,13 +47,15 @@ class TaskService:
         self.scores = ScoreRepository(database)
 
     def list_tasks(self, current_user: User) -> list[TaskTeacherResponse] | list[TaskStudentResponse]:
-        tasks = self.tasks.get_all()
         if current_user.role == UserRole.TEACHER:
+            tasks = self.tasks.get_all(created_by_id=current_user.id)
             return [self._teacher_task(task) for task in tasks]
+        tasks = self.tasks.get_all(enrolled_user_id=current_user.id)
         return [self._student_task(task) for task in tasks]
 
     def get_task(self, task_id: str, current_user: User) -> TaskTeacherResponse | TaskStudentResponse:
         task = self._get_task(task_id)
+        self._require_task_access(task, current_user)
         if current_user.role == UserRole.TEACHER:
             return self._teacher_task(task)
         return self._student_task(task)
@@ -58,6 +63,7 @@ class TaskService:
     def create_task(self, payload: TaskWrite, current_user: User) -> TaskTeacherResponse:
         self._require_teacher(current_user)
         self._validate_task_payload(payload)
+        school_class = self._require_owned_class(payload.class_id, current_user)
         task = Task(
             id=str(uuid.uuid4()),
             title=payload.title,
@@ -65,6 +71,7 @@ class TaskService:
             total_points=payload.total_points,
             due_at=payload.due_at,
             created_by_id=current_user.id,
+            class_id=school_class.id,
             exercises=self._build_exercises(payload.exercises),
         )
         return self._teacher_task(self.tasks.create(task))
@@ -72,20 +79,36 @@ class TaskService:
     def update_task(self, task_id: str, payload: TaskWrite, current_user: User) -> TaskTeacherResponse:
         self._require_teacher(current_user)
         task = self._get_task(task_id)
+        if task.created_by_id != current_user.id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not own this task")
         if self.tasks.has_submissions(task.id):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="A task cannot be changed after students have submitted representations",
             )
         self._validate_task_payload(payload)
+        school_class = self._require_owned_class(payload.class_id, current_user)
         task.title = payload.title
         task.description = payload.description
         task.total_points = payload.total_points
         task.due_at = payload.due_at
+        task.class_id = school_class.id
         task.exercises.clear()
         self.database.flush()
         task.exercises.extend(self._build_exercises(payload.exercises))
         return self._teacher_task(self.tasks.update(task))
+
+    def delete_task(self, task_id: str, current_user: User) -> None:
+        self._require_teacher(current_user)
+        task = self._get_task(task_id)
+        if task.created_by_id != current_user.id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not own this task")
+        if self.tasks.has_submissions(task.id):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A task cannot be deleted after students have submitted representations",
+            )
+        self.tasks.delete(task)
 
     def submit(
         self,
@@ -95,6 +118,7 @@ class TaskService:
     ) -> TaskSubmissionResponse:
         self._require_student(current_user)
         task = self._get_task(task_id)
+        self._require_task_access(task, current_user)
         submitted_at = datetime.now(timezone.utc)
         if self._as_utc(task.due_at) < submitted_at:
             raise HTTPException(
@@ -158,7 +182,8 @@ class TaskService:
 
     def get_my_submissions(self, task_id: str, current_user: User) -> list[TaskSubmissionResponse]:
         self._require_student(current_user)
-        self._get_task(task_id)
+        task = self._get_task(task_id)
+        self._require_task_access(task, current_user)
         submissions = self.tasks.get_student_submissions(task_id, current_user.id)
         best_score = self.tasks.best_score(task_id, current_user.id)
         return [self._student_submission(submission, best_score=best_score) for submission in submissions]
@@ -169,7 +194,8 @@ class TaskService:
         current_user: User,
     ) -> list[TeacherTaskSubmissionResponse]:
         self._require_teacher(current_user)
-        self._get_task(task_id)
+        task = self._get_task(task_id)
+        self._require_task_access(task, current_user)
         rows = self.tasks.get_all_submissions(task_id)
         return [
             self._teacher_submission(submission, student)
@@ -184,7 +210,8 @@ class TaskService:
         current_user: User,
     ) -> TeacherTaskSubmissionResponse:
         self._require_teacher(current_user)
-        self._get_task(task_id)
+        task = self._get_task(task_id)
+        self._require_task_access(task, current_user)
         submission = self.tasks.get_submission_for_grading(submission_id)
         if submission is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Submission not found")
@@ -362,6 +389,32 @@ class TaskService:
             return value.replace(tzinfo=timezone.utc)
         return value.astimezone(timezone.utc)
 
+    def _require_owned_class(self, class_id: str | None, current_user: User) -> Class:
+        if not class_id:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="class_id is required")
+        school_class = self.database.get(Class, class_id)
+        if school_class is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Class not found")
+        if school_class.teacher_id != current_user.id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not own this class")
+        return school_class
+
+    def _require_task_access(self, task: Task, current_user: User) -> None:
+        if current_user.role == UserRole.TEACHER:
+            if task.created_by_id != current_user.id:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not own this task")
+            return
+        if task.class_id is None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Task is not assigned to a class")
+        enrollment = self.database.scalar(
+            select(ClassEnrollment).where(
+                ClassEnrollment.class_id == task.class_id,
+                ClassEnrollment.user_id == current_user.id,
+            )
+        )
+        if enrollment is None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Student is not enrolled in this task's class")
+
     @staticmethod
     def _require_teacher(user: User) -> None:
         if user.role != UserRole.TEACHER:
@@ -376,6 +429,7 @@ class TaskService:
     def _teacher_task(task: Task) -> TaskTeacherResponse:
         return TaskTeacherResponse(
             id=task.id,
+            class_id=task.class_id,
             title=task.title,
             description=task.description,
             total_points=task.total_points,
@@ -403,6 +457,7 @@ class TaskService:
     def _student_task(task: Task) -> TaskStudentResponse:
         return TaskStudentResponse(
             id=task.id,
+            class_id=task.class_id,
             title=task.title,
             description=task.description,
             total_points=task.total_points,

@@ -158,6 +158,10 @@ Return tasks in the caller's role-specific view. Student exercise responses omit
 
 Accepts the same body as task creation. Editing is rejected after any student submission.
 
+### `DELETE /api/tasks/{task_id}` — delete (task owner only)
+
+Deletes a task and its exercises, returning `204 No Content`. Deletion is rejected with `409 Conflict` after any student submission so submission and grading history is preserved.
+
 ### `POST /api/tasks/{task_id}/submissions` — submit block graphs (student only)
 
 ```json

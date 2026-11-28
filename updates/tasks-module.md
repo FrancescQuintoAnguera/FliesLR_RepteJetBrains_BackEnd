@@ -9,6 +9,7 @@ The **teacher is responsible for grading**. Submissions start as `pending` and r
 ## Implemented
 
 - Teachers can create/update tasks, set objectives, prompts, weighted points, starter graphs and private reference graphs.
+- Teachers can delete their own tasks before students have submitted; tasks with submissions cannot be deleted so grading history is preserved.
 - Students see the starter graph and submit exactly one validated representation per exercise. Student responses never include the reference graph.
 - Task points must equal the sum of exercise weights. Deadlines require a timezone and must be in the future when creating/updating.
 - Each student gets one submission per task before the deadline. Any second submission is rejected, whether the first is pending or already graded.
@@ -37,6 +38,7 @@ The **teacher is responsible for grading**. Submissions start as `pending` and r
 - `POST /api/tasks`: create a task (teacher).
 - `GET /api/tasks` and `GET /api/tasks/{task_id}`: role-specific task views.
 - `PUT /api/tasks/{task_id}`: update a task before any submissions (teacher).
+- `DELETE /api/tasks/{task_id}`: delete an owned task before any submissions (teacher).
 - `POST /api/tasks/{task_id}/submissions`: submit one graph per exercise (student).
 - `GET /api/tasks/{task_id}/submissions/me`: read own attempts (student).
 - `GET /api/tasks/{task_id}/submissions`: review all attempts (teacher).

@@ -35,6 +35,44 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     score: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    created_classes: Mapped[list["Class"]] = relationship(back_populates="teacher", cascade="all, delete-orphan")
+    class_enrollments: Mapped[list["ClassEnrollment"]] = relationship(back_populates="student", cascade="all, delete-orphan")
+
+
+class Class(Base):
+    __tablename__ = "classes"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), unique=True, index=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String, nullable=False)
+    teacher_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    teacher: Mapped[User] = relationship(back_populates="created_classes")
+    enrollments: Mapped[list["ClassEnrollment"]] = relationship(
+        back_populates="school_class",
+        cascade="all, delete-orphan",
+    )
+    tasks: Mapped[list["Task"]] = relationship(back_populates="school_class")
+
+
+class ClassEnrollment(Base):
+    __tablename__ = "class_enrollments"
+    __table_args__ = (UniqueConstraint("class_id", "user_id", name="uq_class_enrollment"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    class_id: Mapped[str] = mapped_column(ForeignKey("classes.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    joined_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    school_class: Mapped[Class] = relationship(back_populates="enrollments")
+    student: Mapped[User] = relationship(back_populates="class_enrollments")
 
 
 class Task(Base):
@@ -47,11 +85,13 @@ class Task(Base):
     total_points: Mapped[int] = mapped_column(Integer, nullable=False)
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    class_id: Mapped[str | None] = mapped_column(ForeignKey("classes.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         default=lambda: datetime.now(timezone.utc),
     )
+    school_class: Mapped[Class | None] = relationship(back_populates="tasks")
     exercises: Mapped[list["Exercise"]] = relationship(
         back_populates="task",
         cascade="all, delete-orphan",
