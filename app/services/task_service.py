@@ -12,6 +12,7 @@ from app.models.domain import (
     Exercise,
     ExerciseSubmission,
     Task,
+    TaskProgress,
     TaskSubmission,
     User,
     UserRole,
@@ -24,6 +25,8 @@ from app.models.schemas import (
     ExerciseTeacherResponse,
     ProgramRepresentation,
     TaskGradeInput,
+    TaskProgressResponse,
+    TaskProgressUpdate,
     TaskStudentResponse,
     TaskSubmissionCreate,
     TaskSubmissionResponse,
@@ -174,6 +177,45 @@ class TaskService:
         submissions = self.tasks.get_student_submissions(task_id, current_user.id)
         return [self._student_submission(submission) for submission in submissions]
 
+    def update_progress(
+        self,
+        task_id: str,
+        payload: TaskProgressUpdate,
+        current_user: User,
+    ) -> TaskProgressResponse:
+        self._require_student(current_user)
+        task = self._get_task(task_id)
+        self._require_task_access(task, current_user)
+        progress = self.tasks.get_task_progress_for_user(task_id, current_user.id)
+        if progress is None:
+            progress = TaskProgress(
+                task_id=task.id,
+                user_id=current_user.id,
+                full_name=current_user.full_name,
+                role=current_user.role.value,
+                current_step=payload.current_step,
+                points=payload.points,
+                elapsed_seconds=payload.elapsed_seconds,
+                status=payload.status,
+            )
+        else:
+            progress.full_name = current_user.full_name
+            progress.role = current_user.role.value
+            progress.current_step = payload.current_step
+            progress.points = payload.points
+            progress.elapsed_seconds = payload.elapsed_seconds
+            progress.status = payload.status
+        progress = self.tasks.save_progress(progress)
+        return self._task_progress_response(progress)
+
+    def get_progress(self, task_id: str, current_user: User) -> list[TaskProgressResponse]:
+        task = self._get_task(task_id)
+        self._require_task_access(task, current_user)
+        return [
+            self._task_progress_response(progress)
+            for progress in self.tasks.get_student_progress(task_id)
+        ]
+
     def get_task_submissions(
         self,
         task_id: str,
@@ -203,11 +245,6 @@ class TaskService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Submission not found")
         if submission.task_id != task_id:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Submission not found")
-        if submission.grading_status != "pending":
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="This submission has already been graded",
-            )
 
         exercises_by_id = {answer.exercise_id: answer.exercise for answer in submission.answers}
         grades_by_id = {answer.exercise_id: answer for answer in grade.answers}
@@ -228,6 +265,7 @@ class TaskService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
         submission.grading_status = "evaluated"
         submission.feedback = grade.feedback
+        submission.graded_at = datetime.now(timezone.utc)
         self.database.commit()
         self.database.refresh(submission)
         return self._teacher_submission(submission, student)
@@ -272,6 +310,7 @@ class TaskService:
             grading_status=submission.grading_status,
             attempts_remaining=max(0, MAX_SUBMISSION_ATTEMPTS - submission.attempt_number),
             feedback=submission.feedback,
+            graded_at=TaskService._as_utc(submission.graded_at) if submission.graded_at is not None else None,
             answers=[
                 ExerciseSubmissionResponse(
                     exercise_id=answer.exercise_id,
@@ -298,6 +337,7 @@ class TaskService:
             submitted_at=TaskService._as_utc(submission.submitted_at),
             grading_status=submission.grading_status,
             feedback=submission.feedback,
+            graded_at=TaskService._as_utc(submission.graded_at) if submission.graded_at is not None else None,
             answers=[
                 TeacherExerciseSubmissionResponse(
                     exercise_id=answer.exercise_id,
@@ -332,7 +372,7 @@ class TaskService:
                 raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not own this task")
             return
         if task.class_id is None:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Task is not assigned to a class")
+            return
         enrollment = self.database.scalar(
             select(ClassEnrollment).where(
                 ClassEnrollment.class_id == task.class_id,
@@ -341,6 +381,19 @@ class TaskService:
         )
         if enrollment is None:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Student is not enrolled in this task's class")
+
+    @staticmethod
+    def _task_progress_response(progress: TaskProgress) -> TaskProgressResponse:
+        return TaskProgressResponse(
+            task_id=progress.task_id,
+            user_id=progress.user_id,
+            full_name=progress.full_name,
+            role=UserRole(progress.role),
+            current_step=progress.current_step,
+            points=progress.points,
+            elapsed_seconds=progress.elapsed_seconds,
+            status=progress.status,
+        )
 
     @staticmethod
     def _require_teacher(user: User) -> None:

@@ -9,6 +9,8 @@ from app.models.schemas import (
     TaskSubmissionCreate,
     TaskSubmissionResponse,
     TaskGradeInput,
+    TaskProgressResponse,
+    TaskProgressUpdate,
     TaskTeacherResponse,
     TaskWrite,
     TeacherTaskSubmissionResponse,
@@ -81,6 +83,25 @@ def get_my_submissions(
     database: Session = Depends(get_database),
 ):
     return TaskService(database).get_my_submissions(task_id, current_user)
+
+
+@router.post("/{task_id}/progress", response_model=TaskProgressResponse)
+def update_task_progress(
+    task_id: str,
+    payload: TaskProgressUpdate,
+    current_user: User = Depends(get_current_user),
+    database: Session = Depends(get_database),
+):
+    return TaskService(database).update_progress(task_id, payload, current_user)
+
+
+@router.get("/{task_id}/progress", response_model=list[TaskProgressResponse])
+def get_task_progress(
+    task_id: str,
+    current_user: User = Depends(get_current_user),
+    database: Session = Depends(get_database),
+):
+    return TaskService(database).get_progress(task_id, current_user)
 
 
 @router.get("/{task_id}/submissions", response_model=list[TeacherTaskSubmissionResponse])

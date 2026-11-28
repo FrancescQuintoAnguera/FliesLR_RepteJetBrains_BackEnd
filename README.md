@@ -282,7 +282,7 @@ Cada lliurament ha d'incloure una representació per exercici. Les connexions ha
 }
 ```
 
-Cal incloure exactament una qualificació (`is_correct`) per exercici. Es poden afegir comentaris per exercici i per a tot el lliurament. La correcció és definitiva: no es pot tornar a corregir un lliurament ja qualificat.
+Cal incloure exactament una qualificació (`is_correct`) per exercici. Es poden afegir comentaris per exercici i per a tot el lliurament. Una qualificació es pot actualitzar; cada nova correcció substitueix els resultats i comentaris anteriors.
 
 Consulta [`documentation/tasks-module.md`](documentation/tasks-module.md) per als contractes complets dels endpoints, les regles de puntuació i els codis de resposta.
 

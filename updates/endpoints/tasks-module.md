@@ -92,7 +92,7 @@ Every exercise must be included exactly once. Submissions begin with `grading_st
 }
 ```
 
-Include exactly one correctness decision per submitted exercise. Feedback is optional. Qualification is final and can only be recorded once. Student and teacher submission responses retain `is_correct`, `grading_status` and feedback.
+Include exactly one correctness decision per submitted exercise. Feedback is optional. Teachers may re-qualify a submission; each update replaces the previous correctness decisions and feedback, and refreshes `graded_at`. Student and teacher submission responses retain `is_correct`, `grading_status`, feedback, and `graded_at`.
 
 ## User endpoints
 

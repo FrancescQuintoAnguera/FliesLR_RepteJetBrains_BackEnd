@@ -162,6 +162,7 @@ def create_database() -> None:
         "task_submissions": {
             "grading_status": "VARCHAR(20) NOT NULL DEFAULT 'pending'",
             "feedback": "TEXT",
+            "graded_at": "DATETIME" if engine.dialect.name == "sqlite" else "TIMESTAMP WITH TIME ZONE",
         },
         "exercise_submissions": {
             "representation": "JSON NOT NULL DEFAULT '{}'",

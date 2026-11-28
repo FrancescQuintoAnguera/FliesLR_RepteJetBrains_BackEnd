@@ -1,7 +1,7 @@
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models.domain import ClassEnrollment, ExerciseSubmission, Task, TaskSubmission, User
+from app.models.domain import ClassEnrollment, ExerciseSubmission, Task, TaskProgress, TaskSubmission, User
 
 
 class TaskRepository:
@@ -17,9 +17,13 @@ class TaskRepository:
         if created_by_id is not None:
             statement = statement.where(Task.created_by_id == created_by_id)
         if enrolled_user_id is not None:
-            statement = (
-                statement.join(ClassEnrollment, ClassEnrollment.class_id == Task.class_id)
-                .where(ClassEnrollment.user_id == enrolled_user_id)
+            statement = statement.where(
+                or_(
+                    Task.class_id.is_(None),
+                    Task.class_id.in_(
+                        select(ClassEnrollment.class_id).where(ClassEnrollment.user_id == enrolled_user_id)
+                    ),
+                )
             )
         statement = statement.order_by(Task.due_at, Task.id)
         return list(self.database.scalars(statement).unique())
@@ -86,3 +90,24 @@ class TaskRepository:
             .order_by(TaskSubmission.submitted_at, TaskSubmission.id)
         )
         return list(self.database.execute(statement).all())
+
+    def get_task_progress_for_user(self, task_id: str, user_id: str) -> TaskProgress | None:
+        statement = select(TaskProgress).where(
+            TaskProgress.task_id == task_id,
+            TaskProgress.user_id == user_id,
+        )
+        return self.database.scalar(statement)
+
+    def get_student_progress(self, task_id: str) -> list[TaskProgress]:
+        statement = (
+            select(TaskProgress)
+            .where(TaskProgress.task_id == task_id, TaskProgress.role == "student")
+            .order_by(TaskProgress.full_name, TaskProgress.user_id)
+        )
+        return list(self.database.scalars(statement))
+
+    def save_progress(self, progress: TaskProgress) -> TaskProgress:
+        self.database.add(progress)
+        self.database.commit()
+        self.database.refresh(progress)
+        return progress

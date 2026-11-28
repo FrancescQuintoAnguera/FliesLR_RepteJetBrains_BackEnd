@@ -242,6 +242,24 @@ class TaskSubmissionCreate(BaseModel):
         return self
 
 
+class TaskProgressUpdate(BaseModel):
+    current_step: int | str
+    points: int = Field(ge=0)
+    elapsed_seconds: int = Field(ge=0)
+    status: str = Field(min_length=1, max_length=32)
+
+
+class TaskProgressResponse(BaseModel):
+    task_id: str
+    user_id: str
+    full_name: str
+    role: UserRole
+    current_step: int | str
+    points: int
+    elapsed_seconds: int
+    status: str
+
+
 class ExerciseSubmissionResponse(BaseModel):
     exercise_id: str
     representation: ProgramRepresentation
@@ -259,6 +277,7 @@ class TaskSubmissionResponse(BaseModel):
     attempts_remaining: int
     feedback: str | None = None
     answers: list[ExerciseSubmissionResponse]
+    graded_at: datetime | None = None
 
 
 class TeacherExerciseSubmissionResponse(BaseModel):
@@ -279,6 +298,7 @@ class TeacherTaskSubmissionResponse(BaseModel):
     grading_status: str
     feedback: str | None
     answers: list[TeacherExerciseSubmissionResponse]
+    graded_at: datetime | None = None
 
 
 class ExerciseGradeInput(BaseModel):
