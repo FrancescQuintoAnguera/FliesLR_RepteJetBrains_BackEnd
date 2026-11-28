@@ -276,3 +276,6 @@ Les variables es llegeixen des de `.env`:
 | `JWT_SECRET_KEY` | `replace-with-a-long-random-secret` | Clau per signar els tokens; substitueix-la abans d'ús real |
 | `JWT_ALGORITHM` | `HS256` | Algorisme de signatura JWT |
 | `ACCESS_TOKEN_MINUTES` | `60` | Durada dels tokens d'accés |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173` | Llista d'orígens frontend permesos, separats per comes. Afegeix-hi l'origen exacte del frontend (esquema, host i port), sense barra final. |
+
+El CORS permet mètodes i capçaleres necessaris per a l'API i admet credencials, però només des dels orígens enumerats. En desplegament, configura `CORS_ALLOWED_ORIGINS` amb els dominis reals del frontend; no utilitzes `*` amb credencials.
