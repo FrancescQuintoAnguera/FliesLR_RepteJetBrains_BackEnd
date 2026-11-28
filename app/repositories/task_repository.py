@@ -49,14 +49,6 @@ class TaskRepository:
         )
         return int(self.database.scalar(statement) or 0)
 
-    def best_score(self, task_id: str, student_id: str) -> int:
-        statement = select(func.max(TaskSubmission.score_points)).where(
-            TaskSubmission.task_id == task_id,
-            TaskSubmission.student_id == student_id,
-            TaskSubmission.grading_status == "evaluated",
-        )
-        return int(self.database.scalar(statement) or 0)
-
     def create_submission(self, submission: TaskSubmission) -> TaskSubmission:
         self.database.add(submission)
         self.database.commit()
@@ -69,7 +61,6 @@ class TaskRepository:
             .where(TaskSubmission.id == submission_id)
             .options(
                 selectinload(TaskSubmission.answers).selectinload(ExerciseSubmission.exercise),
-                selectinload(TaskSubmission.score_transaction),
             )
         )
         return self.database.scalar(statement)

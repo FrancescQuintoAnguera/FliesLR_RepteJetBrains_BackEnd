@@ -86,9 +86,8 @@ Authorization: Bearer <access_token>
 
 ### Usuaris
 
-- `GET /api/users`: retorna per a cada usuari només `full_name`, `email` i `score`.
+- `GET /api/users`: retorna per a cada usuari només `full_name` i `email`.
 - `GET /api/users/me`: retorna el perfil de l'usuari autenticat.
-- `GET /api/users/me/score-history`: mostra els moviments del balanç de punts.
 - `PATCH /api/users/me`: actualitza el perfil. Exemple de cos:
 
 ```json
@@ -96,8 +95,6 @@ Authorization: Bearer <access_token>
   "full_name": "Updated Name"
 }
 ```
-
-Les puntuacions noves comencen a `0`.
 
 ## Classes
 
@@ -150,14 +147,12 @@ Cada bloc té un `id` opac i únic generat per l'editor per identificar aquella 
   "class_id": "<id de la classe>",
   "title": "Variables i operacions",
   "description": "Practica els conceptes bàsics",
-  "total_points": 10,
   "due_at": "2099-01-30T18:00:00Z",
   "exercises": [
     {
       "title": "Exercici 1",
       "learning_objective": "Practicar el flux d'un bucle",
       "prompt": "Modifica el bloc del bucle perquè repeteixi l'acció cinc vegades.",
-      "points": 7,
       "starter_representation": {
         "version": "1",
         "nodes": [
@@ -183,7 +178,6 @@ Cada bloc té un `id` opac i únic generat per l'editor per identificar aquella 
       "title": "Exercici 2",
       "learning_objective": "Practicar l'ordre dels blocs",
       "prompt": "Connecta els blocs perquè la sortida s'executi després del càlcul.",
-      "points": 3,
       "starter_representation": {
         "version": "1",
         "nodes": [
@@ -261,11 +255,10 @@ Les representacions de referència s'inclouen només en les respostes destinades
 }
 ```
 
-Cada lliurament ha d'incloure una representació per exercici. Les connexions han de fer referència a nodes existents dins de la mateixa representació. Els lliuraments queden `pending` fins que un professor els corregeix. Només en corregir-los s'actualitzen la puntuació i l'historial. Cada estudiant només pot fer un enviament per tasca; els enviaments posteriors es rebutgen (`409 Conflict`). Els lliuraments després del termini també es rebutgen (`409 Conflict`) i no resten punts.
+Cada lliurament ha d'incloure una representació per exercici. Les connexions han de fer referència a nodes existents dins de la mateixa representació. Els lliuraments queden `pending` fins que un professor qualifica cada exercici com a correcte o incorrecte i pot afegir comentaris. Cada estudiant només pot fer un enviament per tasca; els enviaments posteriors es rebutgen (`409 Conflict`). Els lliuraments després del termini també es rebutgen (`409 Conflict`).
 
 - `GET /api/tasks/{task_id}/submissions/me`: consulta els intents propis de l'estudiant.
 - `GET /api/tasks/{task_id}/submissions`: consulta els lliuraments d'una tasca (docents).
-- `GET /api/users/me/score-history`: consulta els canvis del balanç global.
 
 ### Corregir una tasca (docent)
 
@@ -277,13 +270,11 @@ Cada lliurament ha d'incloure una representació per exercici. Les connexions ha
     {
       "exercise_id": "<id de l'exercici 1>",
       "is_correct": true,
-      "points_awarded": 7,
       "feedback": "Ben resolt."
     },
     {
       "exercise_id": "<id de l'exercici 2>",
       "is_correct": false,
-      "points_awarded": 1,
       "feedback": "Revisa l'ordre de les connexions."
     }
   ],
@@ -291,7 +282,7 @@ Cada lliurament ha d'incloure una representació per exercici. Les connexions ha
 }
 ```
 
-Cal incloure exactament una qualificació per exercici. Els punts atorgats no poden superar el valor de cada exercici. La correcció és definitiva: no es pot tornar a corregir un lliurament ja qualificat.
+Cal incloure exactament una qualificació (`is_correct`) per exercici. Es poden afegir comentaris per exercici i per a tot el lliurament. La correcció és definitiva: no es pot tornar a corregir un lliurament ja qualificat.
 
 Consulta [`documentation/tasks-module.md`](documentation/tasks-module.md) per als contractes complets dels endpoints, les regles de puntuació i els codis de resposta.
 
@@ -304,7 +295,7 @@ rm -f app.db
 uvicorn app.main:app --reload
 ```
 
-La base de dades i les taules es creen quan arrenca l'aplicació. **Aquesta operació elimina permanentment els usuaris, les contrasenyes emmagatzemades i les puntuacions de la base local.** Atura primer el servidor si està en funcionament. Si `DATABASE_URL` apunta a una altra ubicació, elimina el fitxer indicat per aquesta configuració, no `app.db`.
+La base de dades i les taules es creen quan arrenca l'aplicació. **Aquesta operació elimina permanentment els usuaris i les contrasenyes emmagatzemades de la base local.** Atura primer el servidor si està en funcionament. Si `DATABASE_URL` apunta a una altra ubicació, elimina el fitxer indicat per aquesta configuració, no `app.db`.
 
 ## Configuració
 

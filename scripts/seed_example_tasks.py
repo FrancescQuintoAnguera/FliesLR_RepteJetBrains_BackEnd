@@ -52,7 +52,6 @@ def exercise(
     title: str,
     objective: str,
     prompt: str,
-    points: int,
     starter_blocks: list[dict],
     starter_connections: list[tuple[str, str, str, str, str]],
     reference_blocks: list[dict],
@@ -62,7 +61,6 @@ def exercise(
         "title": title,
         "learning_objective": objective,
         "prompt": prompt,
-        "points": points,
         "starter_representation": graph(f"{key}:starter", starter_blocks, starter_connections),
         "reference_representation": graph(f"{key}:reference", reference_blocks, reference_connections),
     }
@@ -82,20 +80,18 @@ def connection(
     return key, source, target, source_port, target_port
 
 
-def example_tasks() -> list[tuple[str, str, str, int, list[dict]]]:
+def example_tasks() -> list[tuple[str, str, str, list[dict]]]:
     return [
         (
             "programming-basics-sequence-arithmetic",
             "Programming basics: sequence and arithmetic",
             "Practise ordered execution, arithmetic operators and output blocks.",
-            20,
             [
                 exercise(
                     "basics:arithmetic",
                     "Add two numbers",
                     "Use an arithmetic block and show its result.",
                     "Connect the start block to an addition of 7 and 5, then send the result to the output block.",
-                    10,
                     [
                         block("start", "event_whenflagclicked"),
                         block("sum", "operator_add", NUM1=7, NUM2=2),
@@ -120,7 +116,6 @@ def example_tasks() -> list[tuple[str, str, str, int, list[dict]]]:
                     "Order the instructions",
                     "Represent a sequence of connected instructions.",
                     "Connect the start, move 10 steps, and turn 90 degrees blocks in that order.",
-                    10,
                     [
                         block("start", "event_whenflagclicked"),
                         block("move", "motion_movesteps", STEPS=10),
@@ -143,14 +138,12 @@ def example_tasks() -> list[tuple[str, str, str, int, list[dict]]]:
             "programming-loops",
             "Loops: repeat and repeat-until",
             "Build programs that repeat a block a fixed number of times or until a condition is met.",
-            20,
             [
                 exercise(
                     "loops:repeat",
                     "Repeat a movement",
                     "Set a repeat count and place an action inside the loop.",
                     "Make the sprite move 10 steps exactly 4 times.",
-                    10,
                     [
                         block("start", "event_whenflagclicked"),
                         block("loop", "control_repeat", TIMES=2),
@@ -172,7 +165,6 @@ def example_tasks() -> list[tuple[str, str, str, int, list[dict]]]:
                     "Repeat until touching the edge",
                     "Use a Boolean condition to stop a loop.",
                     "Keep moving 5 steps until the sprite is touching the edge.",
-                    10,
                     [
                         block("start", "event_whenflagclicked"),
                         block("loop", "control_repeat_until"),
@@ -198,14 +190,12 @@ def example_tasks() -> list[tuple[str, str, str, int, list[dict]]]:
             "programming-conditionals",
             "Conditionals and comparisons",
             "Use comparison operators and if/else blocks to choose what a program does.",
-            20,
             [
                 exercise(
                     "conditionals:if-else",
                     "Choose a branch",
                     "Connect a Boolean comparison to a conditional block.",
                     "If score is greater than 10, say 'Winner'; otherwise say 'Try again'.",
-                    10,
                     [
                         block("start", "event_whenflagclicked"),
                         block("conditional", "control_if_else"),
@@ -233,7 +223,6 @@ def example_tasks() -> list[tuple[str, str, str, int, list[dict]]]:
                     "Compare two values",
                     "Choose and configure a comparison block.",
                     "Configure the comparison so 8 is less than 10.",
-                    10,
                     [
                         block("comparison", "operator_lt", OPERAND1=10, OPERAND2=8),
                     ],
@@ -259,7 +248,7 @@ def seed_example_tasks(teacher_email: str) -> tuple[int, int]:
         if teacher.role != UserRole.TEACHER:
             raise ValueError(f"User {teacher_email!r} is not registered with the teacher role.")
 
-        for key, title, description, total_points, exercise_specs in example_tasks():
+        for key, title, description, exercise_specs in example_tasks():
             task_id = stable_id(f"example-task:{key}")
             existing_task = database.get(Task, task_id)
             if existing_task is not None:
@@ -272,7 +261,6 @@ def seed_example_tasks(teacher_email: str) -> tuple[int, int]:
                 {
                     "title": title,
                     "description": description,
-                    "total_points": total_points,
                     "due_at": datetime.now(timezone.utc) + timedelta(days=30),
                     "exercises": exercise_specs,
                 }
@@ -281,7 +269,6 @@ def seed_example_tasks(teacher_email: str) -> tuple[int, int]:
                 id=task_id,
                 title=payload.title,
                 description=payload.description,
-                total_points=payload.total_points,
                 due_at=payload.due_at,
                 created_by_id=teacher.id,
                 exercises=[
@@ -290,7 +277,6 @@ def seed_example_tasks(teacher_email: str) -> tuple[int, int]:
                         title=exercise_payload.title,
                         learning_objective=exercise_payload.learning_objective,
                         prompt=exercise_payload.prompt,
-                        points=exercise_payload.points,
                         position=position,
                         starter_representation=exercise_payload.starter_representation.model_dump(mode="json"),
                         reference_representation=exercise_payload.reference_representation.model_dump(mode="json"),

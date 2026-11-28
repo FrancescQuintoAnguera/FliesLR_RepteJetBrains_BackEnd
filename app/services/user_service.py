@@ -2,7 +2,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.domain import User
-from app.models.schemas import UserScoreResponse, UserUpdate
+from app.models.schemas import UserPublicResponse, UserUpdate
 from app.repositories.user_repository import UserRepository
 
 
@@ -21,9 +21,9 @@ class UserService:
             user.full_name = payload.full_name
         return self.repository.update(user)
 
-    def list_visible_users(self) -> list[UserScoreResponse]:
+    def list_visible_users(self) -> list[UserPublicResponse]:
         users = self.repository.get_all()
         return [
-            UserScoreResponse(full_name=user.full_name, email=user.email, score=user.score)
+            UserPublicResponse(full_name=user.full_name, email=user.email)
             for user in users
         ]

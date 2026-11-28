@@ -11,7 +11,6 @@ from app.models.domain import (
     ClassEnrollment,
     Exercise,
     ExerciseSubmission,
-    ScoreTransaction,
     Task,
     TaskSubmission,
     User,
@@ -24,7 +23,6 @@ from app.models.schemas import (
     ExerciseSubmissionResponse,
     ExerciseTeacherResponse,
     ProgramRepresentation,
-    ScoreTransactionResponse,
     TaskGradeInput,
     TaskStudentResponse,
     TaskSubmissionCreate,
@@ -34,7 +32,6 @@ from app.models.schemas import (
     TeacherExerciseSubmissionResponse,
     TeacherTaskSubmissionResponse,
 )
-from app.repositories.score_repository import ScoreRepository
 from app.repositories.task_repository import TaskRepository
 
 MAX_SUBMISSION_ATTEMPTS = 1
@@ -44,7 +41,6 @@ class TaskService:
     def __init__(self, database: Session) -> None:
         self.database = database
         self.tasks = TaskRepository(database)
-        self.scores = ScoreRepository(database)
 
     def list_tasks(self, current_user: User) -> list[TaskTeacherResponse] | list[TaskStudentResponse]:
         if current_user.role == UserRole.TEACHER:
@@ -67,7 +63,6 @@ class TaskService:
         task = Task(
             title=payload.title,
             description=payload.description,
-            total_points=payload.total_points,
             due_at=payload.due_at,
             created_by_id=current_user.id,
             class_id=school_class.id if school_class is not None else None,
@@ -89,7 +84,6 @@ class TaskService:
         school_class = self._require_owned_class(payload.class_id, current_user)
         task.title = payload.title
         task.description = payload.description
-        task.total_points = payload.total_points
         task.due_at = payload.due_at
         task.class_id = school_class.id if school_class is not None else None
         task.exercises.clear()
@@ -146,8 +140,7 @@ class TaskService:
                 exercise_id=exercise.id,
                 legacy_answer="",
                 representation=representations[exercise.id].model_dump(mode="json"),
-                is_correct=False,
-                points_awarded=0,
+                is_correct=None,
                 grading_status="pending",
             )
             for exercise in task.exercises
@@ -159,8 +152,6 @@ class TaskService:
             student_id=current_user.id,
             attempt_number=attempt_number,
             submitted_at=submitted_at,
-            score_points=0,
-            points_added=0,
             grading_status="pending",
             feedback=None,
             answers=exercise_submissions,
@@ -174,18 +165,14 @@ class TaskService:
                 detail="The representation could not be recorded",
             ) from exc
 
-        return self._student_submission(
-            submission,
-            best_score=self.tasks.best_score(task.id, current_user.id),
-        )
+        return self._student_submission(submission)
 
     def get_my_submissions(self, task_id: str, current_user: User) -> list[TaskSubmissionResponse]:
         self._require_student(current_user)
         task = self._get_task(task_id)
         self._require_task_access(task, current_user)
         submissions = self.tasks.get_student_submissions(task_id, current_user.id)
-        best_score = self.tasks.best_score(task_id, current_user.id)
-        return [self._student_submission(submission, best_score=best_score) for submission in submissions]
+        return [self._student_submission(submission) for submission in submissions]
 
     def get_task_submissions(
         self,
@@ -230,62 +217,20 @@ class TaskService:
                 detail="Grade must include exactly one result for every submitted exercise",
             )
 
-        total_points = 0
-        for exercise_id, grade in grades_by_id.items():
-            exercise = exercises_by_id[exercise_id]
-            if grade.points_awarded > exercise.points:
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                    detail="Awarded points cannot exceed the exercise weight",
-                )
-            total_points += grade.points_awarded
-        if total_points > submission.task.total_points:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="Awarded points cannot exceed the task total",
-            )
-
-        previous_best = self.tasks.best_score(submission.task_id, submission.student_id)
-        points_added = max(0, total_points - previous_best)
         for answer in submission.answers:
             exercise_grade: ExerciseGradeInput = grades_by_id[answer.exercise_id]
             answer.grading_status = "evaluated"
             answer.is_correct = exercise_grade.is_correct
-            answer.points_awarded = exercise_grade.points_awarded
             answer.feedback = exercise_grade.feedback
 
         student = self.database.get(User, submission.student_id)
         if student is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
         submission.grading_status = "evaluated"
-        submission.score_points = total_points
-        submission.points_added = points_added
         submission.feedback = grade.feedback
-        student.score += points_added
-        submission.score_transaction = ScoreTransaction(
-            id=str(uuid.uuid4()),
-            user_id=student.id,
-            task_id=submission.task_id,
-            points_delta=points_added,
-            reason="teacher_graded_programming_task",
-        )
         self.database.commit()
         self.database.refresh(submission)
         return self._teacher_submission(submission, student)
-
-    def get_score_history(self, current_user: User) -> list[ScoreTransactionResponse]:
-        transactions = self.scores.get_user_history(current_user.id)
-        return [
-            ScoreTransactionResponse(
-                id=transaction.id,
-                task_id=transaction.task_id,
-                submission_id=transaction.submission_id,
-                points_delta=transaction.points_delta,
-                reason=transaction.reason,
-                created_at=self._as_utc(transaction.created_at),
-            )
-            for transaction in transactions
-        ]
 
     def _get_task(self, task_id: str) -> Task:
         task = self.tasks.get_by_id(task_id)
@@ -294,12 +239,6 @@ class TaskService:
         return task
 
     def _validate_task_payload(self, payload: TaskWrite) -> None:
-        points_sum = sum(exercise.points for exercise in payload.exercises)
-        if points_sum != payload.total_points:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="The sum of exercise points must equal the task total_points",
-            )
         if payload.due_at <= datetime.now(timezone.utc):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -317,18 +256,13 @@ class TaskService:
                 starter_representation=exercise.starter_representation.model_dump(mode="json"),
                 reference_representation=exercise.reference_representation.model_dump(mode="json"),
                 legacy_expected_answer="",
-                points=exercise.points,
                 position=position,
             )
             for position, exercise in enumerate(exercises)
         ]
 
     @staticmethod
-    def _student_submission(
-        submission: TaskSubmission,
-        *,
-        best_score: int,
-    ) -> TaskSubmissionResponse:
+    def _student_submission(submission: TaskSubmission) -> TaskSubmissionResponse:
         is_evaluated = submission.grading_status == "evaluated"
         return TaskSubmissionResponse(
             id=submission.id,
@@ -336,9 +270,6 @@ class TaskService:
             attempt_number=submission.attempt_number,
             submitted_at=TaskService._as_utc(submission.submitted_at),
             grading_status=submission.grading_status,
-            score_points=submission.score_points if is_evaluated else None,
-            best_score=best_score,
-            points_added=submission.points_added if is_evaluated else 0,
             attempts_remaining=max(0, MAX_SUBMISSION_ATTEMPTS - submission.attempt_number),
             feedback=submission.feedback,
             answers=[
@@ -346,7 +277,7 @@ class TaskService:
                     exercise_id=answer.exercise_id,
                     representation=ProgramRepresentation.model_validate(answer.representation),
                     grading_status=answer.grading_status,
-                    points_awarded=answer.points_awarded if answer.grading_status == "evaluated" else 0,
+                    is_correct=answer.is_correct if is_evaluated else None,
                     feedback=answer.feedback,
                 )
                 for answer in submission.answers
@@ -366,8 +297,6 @@ class TaskService:
             attempt_number=submission.attempt_number,
             submitted_at=TaskService._as_utc(submission.submitted_at),
             grading_status=submission.grading_status,
-            score_points=submission.score_points if submission.grading_status == "evaluated" else None,
-            points_added=submission.points_added,
             feedback=submission.feedback,
             answers=[
                 TeacherExerciseSubmissionResponse(
@@ -375,7 +304,6 @@ class TaskService:
                     representation=ProgramRepresentation.model_validate(answer.representation),
                     grading_status=answer.grading_status,
                     is_correct=answer.is_correct if answer.grading_status == "evaluated" else None,
-                    points_awarded=answer.points_awarded,
                     feedback=answer.feedback,
                 )
                 for answer in submission.answers
@@ -431,7 +359,6 @@ class TaskService:
             class_id=task.class_id,
             title=task.title,
             description=task.description,
-            total_points=task.total_points,
             due_at=TaskService._as_utc(task.due_at),
             created_by_id=task.created_by_id,
             created_at=TaskService._as_utc(task.created_at),
@@ -441,7 +368,6 @@ class TaskService:
                     title=exercise.title,
                     learning_objective=exercise.learning_objective,
                     prompt=exercise.prompt,
-                    points=exercise.points,
                     position=exercise.position,
                     starter_representation=ProgramRepresentation.model_validate(exercise.starter_representation),
                     reference_representation=ProgramRepresentation.model_validate(
@@ -459,7 +385,6 @@ class TaskService:
             class_id=task.class_id,
             title=task.title,
             description=task.description,
-            total_points=task.total_points,
             due_at=TaskService._as_utc(task.due_at),
             exercises=[
                 ExerciseStudentResponse(
@@ -467,7 +392,6 @@ class TaskService:
                     title=exercise.title,
                     learning_objective=exercise.learning_objective,
                     prompt=exercise.prompt,
-                    points=exercise.points,
                     position=exercise.position,
                     starter_representation=ProgramRepresentation.model_validate(
                         exercise.starter_representation

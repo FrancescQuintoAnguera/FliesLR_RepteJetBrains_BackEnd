@@ -41,7 +41,7 @@ S'ha incorporat el primer nucli modular del backend amb gestió d'usuaris i aute
   - Permet actualitzar el nom complet de l'usuari autenticat.
 - `GET /api/users`
   - Requereix autenticació.
-  - Tots els rols reben, per a cada usuari, únicament el nom complet, el correu electrònic i la puntuació.
+  - Tots els rols reben, per a cada usuari, únicament el nom complet i el correu electrònic.
   - No retorna identificadors, rols, estat del compte, dates ni dades d'autenticació.
 
 ## Proves amb Postman
@@ -119,14 +119,13 @@ Fes servir la mateixa autorització Bearer i envia aquest cos:
 
 **GET** `http://127.0.0.1:8000/api/users`
 
-Fes servir el token de qualsevol usuari. La resposta inclou únicament el nom complet, el correu electrònic i la puntuació de cada usuari:
+Fes servir el token de qualsevol usuari. La resposta inclou únicament el nom complet i el correu electrònic de cada usuari:
 
 ```json
 [
   {
     "email": "student@example.com",
-    "full_name": "Test Student",
-    "score": 0
+    "full_name": "Test Student"
   }
 ]
 ```
@@ -136,7 +135,6 @@ Fes servir el token de qualsevol usuari. La resposta inclou únicament el nom co
 - Les contrasenyes s'emmagatzemen amb PBKDF2-SHA256.
 - Els tokens JWT contenen l'identificador i el rol de l'usuari.
 - Els endpoints protegits validen el token i l'existència de l'usuari.
-- Les puntuacions comencen en `0`; la migració inicial afegeix aquesta columna a les bases SQLite existents.
 - El correu electrònic es normalitza en minúscules.
 - L'identificador de la clau JWT és configurable mitjançant `JWT_SECRET_KEY`.
 

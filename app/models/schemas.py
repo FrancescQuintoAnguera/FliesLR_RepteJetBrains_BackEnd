@@ -51,7 +51,6 @@ class UserResponse(BaseModel):
     role: UserRole
     is_active: bool
     created_at: datetime
-    score: int
 
 
 class ClassCreate(BaseModel):
@@ -92,12 +91,11 @@ class JoinedClassResponse(BaseModel):
     joined_at: datetime
 
 
-class UserScoreResponse(BaseModel):
+class UserPublicResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     full_name: str
     email: EmailStr
-    score: int
 
 
 class TokenResponse(BaseModel):
@@ -170,7 +168,6 @@ class ExerciseInput(BaseModel):
     title: str = Field(min_length=1, max_length=160)
     learning_objective: str = Field(default="", max_length=4000)
     prompt: str = Field(min_length=1, max_length=10000)
-    points: int = Field(gt=0)
     starter_representation: ProgramRepresentation = Field(default_factory=ProgramRepresentation)
     reference_representation: ProgramRepresentation
 
@@ -179,7 +176,6 @@ class TaskWrite(BaseModel):
     class_id: str | None = None
     title: str = Field(min_length=1, max_length=160)
     description: str = Field(default="", max_length=10000)
-    total_points: int = Field(gt=0)
     due_at: datetime
     exercises: list[ExerciseInput] = Field(min_length=1)
 
@@ -196,7 +192,6 @@ class ExerciseTeacherResponse(BaseModel):
     title: str
     learning_objective: str
     prompt: str
-    points: int
     position: int
     starter_representation: ProgramRepresentation
     reference_representation: ProgramRepresentation
@@ -207,7 +202,6 @@ class ExerciseStudentResponse(BaseModel):
     title: str
     learning_objective: str
     prompt: str
-    points: int
     position: int
     starter_representation: ProgramRepresentation
 
@@ -217,7 +211,6 @@ class TaskTeacherResponse(BaseModel):
     class_id: str | None
     title: str
     description: str
-    total_points: int
     due_at: datetime
     created_by_id: str
     created_at: datetime
@@ -229,7 +222,6 @@ class TaskStudentResponse(BaseModel):
     class_id: str | None
     title: str
     description: str
-    total_points: int
     due_at: datetime
     exercises: list[ExerciseStudentResponse]
 
@@ -254,7 +246,7 @@ class ExerciseSubmissionResponse(BaseModel):
     exercise_id: str
     representation: ProgramRepresentation
     grading_status: str
-    points_awarded: int
+    is_correct: bool | None
     feedback: str | None = None
 
 
@@ -264,9 +256,6 @@ class TaskSubmissionResponse(BaseModel):
     attempt_number: int
     submitted_at: datetime
     grading_status: str
-    score_points: int | None
-    best_score: int
-    points_added: int
     attempts_remaining: int
     feedback: str | None = None
     answers: list[ExerciseSubmissionResponse]
@@ -277,7 +266,6 @@ class TeacherExerciseSubmissionResponse(BaseModel):
     representation: ProgramRepresentation
     grading_status: str
     is_correct: bool | None
-    points_awarded: int
     feedback: str | None
 
 
@@ -289,8 +277,6 @@ class TeacherTaskSubmissionResponse(BaseModel):
     attempt_number: int
     submitted_at: datetime
     grading_status: str
-    score_points: int | None
-    points_added: int
     feedback: str | None
     answers: list[TeacherExerciseSubmissionResponse]
 
@@ -298,7 +284,6 @@ class TeacherTaskSubmissionResponse(BaseModel):
 class ExerciseGradeInput(BaseModel):
     exercise_id: str
     is_correct: bool
-    points_awarded: int = Field(ge=0)
     feedback: str | None = Field(default=None, max_length=4000)
 
 
@@ -312,12 +297,3 @@ class TaskGradeInput(BaseModel):
         if len(exercise_ids) != len(set(exercise_ids)):
             raise ValueError("Each exercise can only be graded once")
         return self
-
-
-class ScoreTransactionResponse(BaseModel):
-    id: str
-    task_id: str
-    submission_id: str
-    points_delta: int
-    reason: str
-    created_at: datetime

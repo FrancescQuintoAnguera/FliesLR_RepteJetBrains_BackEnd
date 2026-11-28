@@ -1,5 +1,7 @@
 Necesito planificar e implementar una nueva actualización (Update) en el proyecto. Sigue estas instrucciones paso a paso:
 
+> Nota: esta solicitud inicial de puntuación numérica quedó supersedida. La decisión actual es eliminar los puntos y conservar la cualificación cualitativa de cada ejercicio (`correcto/incorrecto`, estado y feedback).
+
 ### 1. Documentación de la Update
 - Crea un nuevo archivo `.md` dentro de la carpeta `/updates` siguiendo la nomenclatura y estructura de los archivos anteriores de ese directorio.
 - Documenta en él toda la especificación técnica de las nuevas funcionalidades descritas a continuación.

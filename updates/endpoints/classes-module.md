@@ -84,13 +84,12 @@ Include `class_id` in the existing task JSON body:
   "class_id": "<class-id>",
   "title": "Variables i operacions",
   "description": "Practica els conceptes basics",
-  "total_points": 10,
   "due_at": "2099-01-30T18:00:00Z",
   "exercises": []
 }
 ```
 
-`exercises` must contain at least one valid exercise and sum to `total_points`.
+`exercises` must contain at least one valid exercise.
 
 ## Access rules
 
