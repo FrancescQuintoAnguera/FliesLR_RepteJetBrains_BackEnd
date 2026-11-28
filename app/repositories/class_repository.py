@@ -24,6 +24,14 @@ class ClassRepository:
         )
         return list(self.database.scalars(statement))
 
+    def get_all(self) -> list[Class]:
+        statement = (
+            select(Class)
+            .options(selectinload(Class.enrollments))
+            .order_by(Class.created_at, Class.id)
+        )
+        return list(self.database.scalars(statement))
+
     def get_all_for_student(self, student_id: str) -> list[Class]:
         statement = (
             select(Class)

@@ -4,7 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.security import create_access_token, hash_password, verify_password
-from app.models.domain import User
+from app.models.domain import User, UserRole
 from app.models.schemas import RegisterResponse, TokenResponse, UserCreate, UserLogin, UserResponse
 from app.repositories.user_repository import UserRepository
 
@@ -14,6 +14,11 @@ class AuthService:
         self.repository = UserRepository(database)
 
     def register(self, payload: UserCreate) -> RegisterResponse:
+        if payload.role == UserRole.ADMIN:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="The administrator role cannot be assigned through public registration",
+            )
         email = str(payload.email).lower()
         if self.repository.get_by_email(email):
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")

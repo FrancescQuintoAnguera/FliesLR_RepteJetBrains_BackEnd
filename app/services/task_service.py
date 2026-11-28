@@ -46,6 +46,9 @@ class TaskService:
         self.tasks = TaskRepository(database)
 
     def list_tasks(self, current_user: User) -> list[TaskTeacherResponse] | list[TaskStudentResponse]:
+        if current_user.role == UserRole.ADMIN:
+            tasks = self.tasks.get_all()
+            return [self._teacher_task(task) for task in tasks]
         if current_user.role == UserRole.TEACHER:
             tasks = self.tasks.get_all(created_by_id=current_user.id)
             return [self._teacher_task(task) for task in tasks]
@@ -55,7 +58,7 @@ class TaskService:
     def get_task(self, task_id: str, current_user: User) -> TaskTeacherResponse | TaskStudentResponse:
         task = self._get_task(task_id)
         self._require_task_access(task, current_user)
-        if current_user.role == UserRole.TEACHER:
+        if current_user.role in {UserRole.TEACHER, UserRole.ADMIN}:
             return self._teacher_task(task)
         return self._student_task(task)
 
@@ -68,7 +71,7 @@ class TaskService:
             description=payload.description,
             due_at=payload.due_at,
             created_by_id=current_user.id,
-            class_id=school_class.id if school_class is not None else None,
+            class_id=school_class.id,
             exercises=self._build_exercises(payload.exercises),
         )
         return self._teacher_task(self.tasks.create(task))
@@ -76,7 +79,7 @@ class TaskService:
     def update_task(self, task_id: str, payload: TaskWrite, current_user: User) -> TaskTeacherResponse:
         self._require_teacher(current_user)
         task = self._get_task(task_id)
-        if task.created_by_id != current_user.id:
+        if current_user.role != UserRole.ADMIN and task.created_by_id != current_user.id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not own this task")
         if self.tasks.has_submissions(task.id):
             raise HTTPException(
@@ -88,7 +91,7 @@ class TaskService:
         task.title = payload.title
         task.description = payload.description
         task.due_at = payload.due_at
-        task.class_id = school_class.id if school_class is not None else None
+        task.class_id = school_class.id
         task.exercises.clear()
         self.database.flush()
         task.exercises.extend(self._build_exercises(payload.exercises))
@@ -97,7 +100,7 @@ class TaskService:
     def delete_task(self, task_id: str, current_user: User) -> None:
         self._require_teacher(current_user)
         task = self._get_task(task_id)
-        if task.created_by_id != current_user.id:
+        if current_user.role != UserRole.ADMIN and task.created_by_id != current_user.id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not own this task")
         if self.tasks.has_submissions(task.id):
             raise HTTPException(
@@ -356,17 +359,17 @@ class TaskService:
             return value.replace(tzinfo=timezone.utc)
         return value.astimezone(timezone.utc)
 
-    def _require_owned_class(self, class_id: str | None, current_user: User) -> Class | None:
-        if class_id is None:
-            return None
+    def _require_owned_class(self, class_id: str, current_user: User) -> Class:
         school_class = self.database.get(Class, class_id)
         if school_class is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Class not found")
-        if school_class.teacher_id != current_user.id:
+        if current_user.role != UserRole.ADMIN and school_class.teacher_id != current_user.id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not own this class")
         return school_class
 
     def _require_task_access(self, task: Task, current_user: User) -> None:
+        if current_user.role == UserRole.ADMIN:
+            return
         if current_user.role == UserRole.TEACHER:
             if task.created_by_id != current_user.id:
                 raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not own this task")
@@ -397,8 +400,8 @@ class TaskService:
 
     @staticmethod
     def _require_teacher(user: User) -> None:
-        if user.role != UserRole.TEACHER:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Teacher role required")
+        if user.role not in {UserRole.TEACHER, UserRole.ADMIN}:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Teacher or administrator role required")
 
     @staticmethod
     def _require_student(user: User) -> None:
