@@ -65,13 +65,12 @@ class TaskService:
         self._validate_task_payload(payload)
         school_class = self._require_owned_class(payload.class_id, current_user)
         task = Task(
-            id=str(uuid.uuid4()),
             title=payload.title,
             description=payload.description,
             total_points=payload.total_points,
             due_at=payload.due_at,
             created_by_id=current_user.id,
-            class_id=school_class.id,
+            class_id=school_class.id if school_class is not None else None,
             exercises=self._build_exercises(payload.exercises),
         )
         return self._teacher_task(self.tasks.create(task))
@@ -92,7 +91,7 @@ class TaskService:
         task.description = payload.description
         task.total_points = payload.total_points
         task.due_at = payload.due_at
-        task.class_id = school_class.id
+        task.class_id = school_class.id if school_class is not None else None
         task.exercises.clear()
         self.database.flush()
         task.exercises.extend(self._build_exercises(payload.exercises))
@@ -389,9 +388,9 @@ class TaskService:
             return value.replace(tzinfo=timezone.utc)
         return value.astimezone(timezone.utc)
 
-    def _require_owned_class(self, class_id: str | None, current_user: User) -> Class:
-        if not class_id:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="class_id is required")
+    def _require_owned_class(self, class_id: str | None, current_user: User) -> Class | None:
+        if class_id is None:
+            return None
         school_class = self.database.get(Class, class_id)
         if school_class is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Class not found")

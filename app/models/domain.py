@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timezone
 from enum import Enum
 
@@ -79,7 +80,7 @@ class Task(Base):
     __tablename__ = "tasks"
     __table_args__ = (CheckConstraint("total_points > 0", name="ck_tasks_total_points_positive"),)
 
-    id: Mapped[str] = mapped_column(String, primary_key=True)
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False, default="")
     total_points: Mapped[int] = mapped_column(Integer, nullable=False)

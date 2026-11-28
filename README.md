@@ -212,6 +212,8 @@ Cada bloc té un `id` opac i únic generat per l'editor per identificar aquella 
 
 La data de l'exemple és només orientativa: `due_at` ha de ser posterior a l'hora actual. La resposta inclou els identificadors dels exercicis; desa'ls per preparar els lliuraments. El docent pot modificar una tasca amb `PUT /api/tasks/{task_id}` només abans que hi hagi cap lliurament.
 
+L'identificador de la tasca es genera automàticament; no l'incloguis al cos de `POST /api/tasks`. `class_id` és opcional: si l'envies, ha de ser el d'una classe existent de la qual siguis docent.
+
 ### Consultar les tasques
 
 - `GET /api/tasks`: llista les tasques disponibles.
