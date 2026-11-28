@@ -11,7 +11,7 @@ The **teacher is responsible for grading**. Submissions start as `pending` and r
 - Teachers can create/update tasks, set objectives, prompts, weighted points, starter graphs and private reference graphs.
 - Students see the starter graph and submit exactly one validated representation per exercise. Student responses never include the reference graph.
 - Task points must equal the sum of exercise weights. Deadlines require a timezone and must be in the future when creating/updating.
-- Each student gets one initial attempt and three retries before the deadline.
+- Each student gets one submission per task before the deadline. Any second submission is rejected, whether the first is pending or already graded.
 - Teachers can list submissions and manually grade them using `PATCH /api/tasks/{task_id}/submissions/{submission_id}/grade`.
 - A grade includes correctness, awarded points and optional feedback for each exercise, plus optional overall feedback. Point ceilings and exercise IDs are validated.
 - Grading a submission is final and can only happen once. A successful grade updates `User.score` by the improvement over the student's previous best score for that task and records a score ledger entry.

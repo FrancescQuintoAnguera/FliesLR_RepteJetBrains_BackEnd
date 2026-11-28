@@ -221,7 +221,7 @@ Les representacions de referència s'inclouen només en les respostes destinades
 }
 ```
 
-Cada lliurament ha d'incloure una representació per exercici. Les connexions han de fer referència a nodes existents dins de la mateixa representació. Els lliuraments queden `pending` fins que un professor els corregeix. Només en corregir-los s'actualitzen la puntuació i l'historial. Es permeten quatre intents totals per estudiant i tasca. Els lliuraments després del termini es rebutgen (`409 Conflict`) i no resten punts.
+Cada lliurament ha d'incloure una representació per exercici. Les connexions han de fer referència a nodes existents dins de la mateixa representació. Els lliuraments queden `pending` fins que un professor els corregeix. Només en corregir-los s'actualitzen la puntuació i l'historial. Cada estudiant només pot fer un enviament per tasca; els enviaments posteriors es rebutgen (`409 Conflict`). Els lliuraments després del termini també es rebutgen (`409 Conflict`) i no resten punts.
 
 - `GET /api/tasks/{task_id}/submissions/me`: consulta els intents propis de l'estudiant.
 - `GET /api/tasks/{task_id}/submissions`: consulta els lliuraments d'una tasca (docents).

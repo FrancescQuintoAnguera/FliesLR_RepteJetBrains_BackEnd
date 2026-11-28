@@ -46,7 +46,7 @@ Not yet. A generic block graph is sufficient while the backend stores submission
 
 ## Submission and scoring
 
-Each student may submit up to four attempts before the due date. A new submission and each answer start with `grading_status: "pending"`, no correctness decision and no awarded points. Pending work does not change `User.score`.
+Each student may submit exactly once per task, before the due date. Further submissions are rejected with `409 Conflict`, even if the first submission is still awaiting the teacher's grade. A new submission and each answer start with `grading_status: "pending"`, no correctness decision and no awarded points. Pending work does not change `User.score`.
 
 The teacher assigns correctness, points and optional feedback for every exercise. Awarded points cannot exceed an exercise's weight. A grade is final and can only be recorded once. Upon grading, the submission becomes `evaluated`, a score ledger entry is recorded, and the student's balance increases only by the improvement over their previous best result for the task.
 

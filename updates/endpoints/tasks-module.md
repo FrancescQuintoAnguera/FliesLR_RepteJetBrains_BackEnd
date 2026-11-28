@@ -63,11 +63,11 @@ The backend does not compare the starter, reference and submitted graphs for cor
 
 One task submission contains exactly one representation per exercise. Every submission records its student, task, attempt number, timestamp and grading state. A submission and its exercise entries start as `pending`, with no correctness decision and no awarded points. A teacher grades each exercise and may add per-exercise and overall feedback.
 
-Four total submissions (the initial attempt plus three retries) are allowed per student and task before the due date. Pending submissions count toward that limit. The teacher cannot edit a task after the first submission, preserving the exercise definitions used by students.
+Exactly one submission is allowed per student and task before the due date. A second submission is rejected even if the first is still pending. The teacher cannot edit a task after the first submission, preserving the exercise definitions used by students.
 
 ### ScoreTransaction
 
-The existing `User.score` balance remains the aggregate. A ledger row is written when a teacher grades a submission. Point deltas are non-negative. Graded retries update the balance only by the improvement over the best previously graded result for that task. Incorrect work and late attempts do not subtract points.
+The existing `User.score` balance remains the aggregate. A ledger row is written when a teacher grades a submission. Point deltas are non-negative. Incorrect work and late attempts do not subtract points.
 
 ## Roles and privacy
 
@@ -258,4 +258,4 @@ Startup adds missing structured graph and grading columns and creates new tables
 4. As a teacher, read the submissions and grade one with `PATCH .../grade`; confirm the grade, feedback and score are stored.
 5. Confirm students cannot grade submissions and that grading the same submission twice is rejected.
 6. Use invalid node references, duplicate IDs, wrong point totals, or a past deadline and confirm validation fails.
-7. Confirm the fifth submission is rejected and late submissions never change the score balance.
+7. Confirm a second submission is rejected and late submissions never change the score balance.

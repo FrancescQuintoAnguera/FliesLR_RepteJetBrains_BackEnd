@@ -34,7 +34,7 @@ from app.models.schemas import (
 from app.repositories.score_repository import ScoreRepository
 from app.repositories.task_repository import TaskRepository
 
-MAX_SUBMISSION_ATTEMPTS = 4
+MAX_SUBMISSION_ATTEMPTS = 1
 
 
 class TaskService:
@@ -148,7 +148,7 @@ class TaskService:
             self.database.rollback()
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="The representation could not be recorded; retry if attempts remain",
+                detail="The representation could not be recorded",
             ) from exc
 
         return self._student_submission(
