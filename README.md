@@ -76,6 +76,7 @@ Authorization: Bearer <access_token>
 
 - `GET /api/users`: retorna per a cada usuari només `full_name`, `email` i `score`.
 - `GET /api/users/me`: retorna el perfil de l'usuari autenticat.
+- `GET /api/users/me/score-history`: mostra els moviments del balanç de punts.
 - `PATCH /api/users/me`: actualitza el perfil. Exemple de cos:
 
 ```json
@@ -85,6 +86,134 @@ Authorization: Bearer <access_token>
 ```
 
 Les puntuacions noves comencen a `0`.
+
+## Tasques i exercicis
+
+Només els usuaris amb rol `teacher` poden crear o editar tasques. El total de punts ha de ser la suma dels exercicis i cada tasca necessita una data límit amb zona horària. Els exercicis són programes visuals estructurats com a nodes i connexions. El docent defineix una representació inicial i una representació de referència privada per a l'avaluador d'IA. Els estudiants veuen l'enunciat i l'estat inicial, però mai la referència.
+
+### Crear una tasca (docent)
+
+`POST /api/tasks`
+
+```json
+{
+  "title": "Variables i operacions",
+  "description": "Practica els conceptes bàsics",
+  "total_points": 10,
+  "due_at": "2099-01-30T18:00:00Z",
+  "exercises": [
+    {
+      "title": "Exercici 1",
+      "learning_objective": "Practicar el flux d'un bucle",
+      "prompt": "Modifica el bloc del bucle perquè repeteixi l'acció cinc vegades.",
+      "points": 7,
+      "starter_representation": {
+        "version": "1",
+        "nodes": [
+          {"id": "start", "type": "start", "fields": {}},
+          {"id": "repeat", "type": "repeat", "fields": {"count": 3}}
+        ],
+        "connections": [
+          {"id": "flow-1", "source": "start", "target": "repeat"}
+        ]
+      },
+      "reference_representation": {
+        "version": "1",
+        "nodes": [
+          {"id": "start", "type": "start", "fields": {}},
+          {"id": "repeat", "type": "repeat", "fields": {"count": 5}}
+        ],
+        "connections": [
+          {"id": "flow-1", "source": "start", "target": "repeat"}
+        ]
+      }
+    },
+    {
+      "title": "Exercici 2",
+      "learning_objective": "Practicar l'ordre dels blocs",
+      "prompt": "Connecta els blocs perquè la sortida s'executi després del càlcul.",
+      "points": 3,
+      "starter_representation": {
+        "version": "1",
+        "nodes": [
+          {"id": "start", "type": "start", "fields": {}},
+          {"id": "calculate", "type": "math_operation", "fields": {"operator": "add"}},
+          {"id": "output", "type": "output", "fields": {}}
+        ],
+        "connections": []
+      },
+      "reference_representation": {
+        "version": "1",
+        "nodes": [
+          {"id": "start", "type": "start", "fields": {}},
+          {"id": "calculate", "type": "math_operation", "fields": {"operator": "add"}},
+          {"id": "output", "type": "output", "fields": {}}
+        ],
+        "connections": [
+          {"id": "flow-1", "source": "start", "target": "calculate"},
+          {"id": "flow-2", "source": "calculate", "target": "output"}
+        ]
+      }
+    }
+  ]
+}
+```
+
+La data de l'exemple és només orientativa: `due_at` ha de ser posterior a l'hora actual. La resposta inclou els identificadors dels exercicis; desa'ls per preparar els lliuraments. El docent pot modificar una tasca amb `PUT /api/tasks/{task_id}` només abans que hi hagi cap lliurament.
+
+### Consultar les tasques
+
+- `GET /api/tasks`: llista les tasques disponibles.
+- `GET /api/tasks/{task_id}`: consulta una tasca.
+
+Les representacions de referència s'inclouen només en les respostes destinades als docents, mai en les vistes dels estudiants.
+
+### Lliurar una tasca (estudiant)
+
+`POST /api/tasks/{task_id}/submissions`
+
+```json
+{
+  "answers": [
+    {
+      "exercise_id": "<id de l'exercici 1>",
+      "representation": {
+        "version": "1",
+        "nodes": [
+          {"id": "start", "type": "start", "fields": {}},
+          {"id": "repeat", "type": "repeat", "fields": {"count": 5}}
+        ],
+        "connections": [
+          {"id": "flow-1", "source": "start", "target": "repeat"}
+        ]
+      }
+    },
+    {
+      "exercise_id": "<id de l'exercici 2>",
+      "representation": {
+        "version": "1",
+        "nodes": [
+          {"id": "start", "type": "start", "fields": {}},
+          {"id": "calculate", "type": "math_operation", "fields": {"operator": "add"}},
+          {"id": "output", "type": "output", "fields": {}}
+        ],
+        "connections": [
+          {"id": "flow-1", "source": "start", "target": "calculate"},
+          {"id": "flow-2", "source": "calculate", "target": "output"}
+        ]
+      }
+    }
+  ]
+}
+```
+
+Cada lliurament ha d'incloure una representació per exercici. Les connexions han de fer referència a nodes existents dins de la mateixa representació. Els intents es guarden com `pending` fins que l'agent d'IA s'integri; mentre són pendents no es declaren correctes/incorrectes ni s'afegeixen o resten punts. Es permeten quatre intents totals per estudiant i tasca. Els lliuraments després del termini es rebutgen (`409 Conflict`) i no resten punts. Quan s'integri l'avaluador, haurà de donar bastida i feedback sense revelar la representació de referència.
+
+- `GET /api/tasks/{task_id}/submissions/me`: consulta els intents propis de l'estudiant.
+- `GET /api/tasks/{task_id}/submissions`: consulta els lliuraments d'una tasca (docents).
+- `GET /api/users/me/score-history`: consulta els canvis del balanç global.
+
+Consulta [`documentation/tasks-module.md`](documentation/tasks-module.md) per als contractes complets dels endpoints, les regles de puntuació i els codis de resposta.
 
 ## Reiniciar la base de dades local
 

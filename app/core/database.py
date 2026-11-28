@@ -17,10 +17,38 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 def create_database() -> None:
     Base.metadata.create_all(bind=engine)
-    user_columns = {column["name"] for column in inspect(engine).get_columns("users")}
-    if "score" not in user_columns:
-        with engine.begin() as connection:
-            connection.execute(text("ALTER TABLE users ADD COLUMN score INTEGER NOT NULL DEFAULT 0"))
+    migrations = {
+        "users": {"score": "INTEGER NOT NULL DEFAULT 0"},
+        "exercises": {
+            "learning_objective": "TEXT NOT NULL DEFAULT ''",
+            "starter_representation": "JSON NOT NULL DEFAULT '{}'",
+            "reference_representation": "JSON NOT NULL DEFAULT '{}'",
+        },
+        "task_submissions": {
+            "grading_status": "VARCHAR(20) NOT NULL DEFAULT 'pending'",
+            "feedback": "TEXT",
+        },
+        "exercise_submissions": {
+            "representation": "JSON NOT NULL DEFAULT '{}'",
+            "grading_status": "VARCHAR(20) NOT NULL DEFAULT 'pending'",
+            "feedback": "TEXT",
+        },
+    }
+    with engine.begin() as connection:
+        inspector = inspect(connection)
+        for table_name, columns in migrations.items():
+            if not inspector.has_table(table_name):
+                continue
+            existing_columns = {column["name"] for column in inspector.get_columns(table_name)}
+            for column_name, column_definition in columns.items():
+                if column_name not in existing_columns:
+                    connection.execute(
+                        text(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_definition}")
+                    )
+                    if table_name in {"task_submissions", "exercise_submissions"} and column_name == "grading_status":
+                        connection.execute(
+                            text(f"UPDATE {table_name} SET grading_status = 'legacy'")
+                        )
 
 
 def get_database() -> Iterator[Session]:
