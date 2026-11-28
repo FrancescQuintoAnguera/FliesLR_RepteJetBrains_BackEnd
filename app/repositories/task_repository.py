@@ -51,7 +51,7 @@ class TaskRepository:
         self.database.refresh(submission)
         return submission
 
-    def get_submission_for_evaluation(self, submission_id: str) -> TaskSubmission | None:
+    def get_submission_for_grading(self, submission_id: str) -> TaskSubmission | None:
         statement = (
             select(TaskSubmission)
             .where(TaskSubmission.id == submission_id)

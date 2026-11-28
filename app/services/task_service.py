@@ -15,18 +15,14 @@ from app.models.domain import (
     UserRole,
 )
 from app.models.schemas import (
-    ExerciseEvaluationInput,
-    ExerciseAttemptContext,
-    ExerciseEvaluationContext,
+    ExerciseGradeInput,
     ExerciseInput,
     ExerciseStudentResponse,
     ExerciseSubmissionResponse,
     ExerciseTeacherResponse,
     ProgramRepresentation,
     ScoreTransactionResponse,
-    TaskEvaluationInput,
-    TaskAttemptContext,
-    TaskEvaluationContext,
+    TaskGradeInput,
     TaskStudentResponse,
     TaskSubmissionCreate,
     TaskSubmissionResponse,
@@ -176,52 +172,36 @@ class TaskService:
         self._get_task(task_id)
         rows = self.tasks.get_all_submissions(task_id)
         return [
-            TeacherTaskSubmissionResponse(
-                id=submission.id,
-                student_id=student.id,
-                student_name=student.full_name,
-                student_email=student.email,
-                attempt_number=submission.attempt_number,
-                submitted_at=self._as_utc(submission.submitted_at),
-                grading_status=submission.grading_status,
-                score_points=submission.score_points if submission.grading_status == "evaluated" else None,
-                points_added=submission.points_added,
-                feedback=submission.feedback,
-                answers=[
-                    TeacherExerciseSubmissionResponse(
-                        exercise_id=answer.exercise_id,
-                        representation=ProgramRepresentation.model_validate(answer.representation),
-                        grading_status=answer.grading_status,
-                        is_correct=answer.is_correct if answer.grading_status == "evaluated" else None,
-                        points_awarded=answer.points_awarded,
-                        feedback=answer.feedback,
-                    )
-                    for answer in submission.answers
-                ],
-            )
+            self._teacher_submission(submission, student)
             for submission, student in rows
         ]
 
-    def record_ai_evaluation(
+    def grade_submission(
         self,
+        task_id: str,
         submission_id: str,
-        evaluation: TaskEvaluationInput,
-    ) -> TaskSubmissionResponse:
-        submission = self.tasks.get_submission_for_evaluation(submission_id)
+        grade: TaskGradeInput,
+        current_user: User,
+    ) -> TeacherTaskSubmissionResponse:
+        self._require_teacher(current_user)
+        self._get_task(task_id)
+        submission = self.tasks.get_submission_for_grading(submission_id)
         if submission is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Submission not found")
+        if submission.task_id != task_id:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Submission not found")
         if submission.grading_status != "pending":
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="This submission has already been evaluated",
+                detail="This submission has already been graded",
             )
 
         exercises_by_id = {answer.exercise_id: answer.exercise for answer in submission.answers}
-        grades_by_id = {answer.exercise_id: answer for answer in evaluation.answers}
+        grades_by_id = {answer.exercise_id: answer for answer in grade.answers}
         if set(grades_by_id) != set(exercises_by_id):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="Evaluation must include exactly one result for every submitted exercise",
+                detail="Grade must include exactly one result for every submitted exercise",
             )
 
         total_points = 0
@@ -242,11 +222,11 @@ class TaskService:
         previous_best = self.tasks.best_score(submission.task_id, submission.student_id)
         points_added = max(0, total_points - previous_best)
         for answer in submission.answers:
-            grade: ExerciseEvaluationInput = grades_by_id[answer.exercise_id]
+            exercise_grade: ExerciseGradeInput = grades_by_id[answer.exercise_id]
             answer.grading_status = "evaluated"
-            answer.is_correct = grade.is_correct
-            answer.points_awarded = grade.points_awarded
-            answer.feedback = grade.feedback
+            answer.is_correct = exercise_grade.is_correct
+            answer.points_awarded = exercise_grade.points_awarded
+            answer.feedback = exercise_grade.feedback
 
         student = self.database.get(User, submission.student_id)
         if student is None:
@@ -254,78 +234,18 @@ class TaskService:
         submission.grading_status = "evaluated"
         submission.score_points = total_points
         submission.points_added = points_added
-        submission.feedback = evaluation.feedback
+        submission.feedback = grade.feedback
         student.score += points_added
         submission.score_transaction = ScoreTransaction(
             id=str(uuid.uuid4()),
             user_id=student.id,
             task_id=submission.task_id,
             points_delta=points_added,
-            reason="programming_task_evaluated",
+            reason="teacher_graded_programming_task",
         )
         self.database.commit()
         self.database.refresh(submission)
-        return self._student_submission(
-            submission,
-            best_score=max(previous_best, total_points),
-        )
-
-    def get_ai_evaluation_context(self, submission_id: str) -> TaskEvaluationContext:
-        submission = self.tasks.get_submission_for_evaluation(submission_id)
-        if submission is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Submission not found")
-        if submission.grading_status != "pending":
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Only pending submissions can be sent for evaluation",
-            )
-
-        previous_submissions = self.tasks.get_student_submissions(
-            submission.task_id,
-            submission.student_id,
-        )
-        previous_attempts = [
-            TaskAttemptContext(
-                attempt_number=previous.attempt_number,
-                grading_status=previous.grading_status,
-                feedback=previous.feedback,
-                answers=[
-                    ExerciseAttemptContext(
-                        exercise_id=answer.exercise_id,
-                        representation=ProgramRepresentation.model_validate(answer.representation),
-                        grading_status=answer.grading_status,
-                        feedback=answer.feedback,
-                    )
-                    for answer in previous.answers
-                ],
-            )
-            for previous in previous_submissions
-            if previous.attempt_number < submission.attempt_number
-        ]
-        return TaskEvaluationContext(
-            submission_id=submission.id,
-            task_id=submission.task_id,
-            student_id=submission.student_id,
-            attempt_number=submission.attempt_number,
-            exercises=[
-                ExerciseEvaluationContext(
-                    exercise_id=answer.exercise_id,
-                    title=answer.exercise.title,
-                    learning_objective=answer.exercise.learning_objective,
-                    prompt=answer.exercise.prompt,
-                    maximum_points=answer.exercise.points,
-                    starter_representation=ProgramRepresentation.model_validate(
-                        answer.exercise.starter_representation
-                    ),
-                    reference_representation=ProgramRepresentation.model_validate(
-                        answer.exercise.reference_representation
-                    ),
-                    student_representation=ProgramRepresentation.model_validate(answer.representation),
-                )
-                for answer in submission.answers
-            ],
-            previous_attempts=previous_attempts,
-        )
+        return self._teacher_submission(submission, student)
 
     def get_score_history(self, current_user: User) -> list[ScoreTransactionResponse]:
         transactions = self.scores.get_user_history(current_user.id)
@@ -401,6 +321,35 @@ class TaskService:
                     representation=ProgramRepresentation.model_validate(answer.representation),
                     grading_status=answer.grading_status,
                     points_awarded=answer.points_awarded if answer.grading_status == "evaluated" else 0,
+                    feedback=answer.feedback,
+                )
+                for answer in submission.answers
+            ],
+        )
+
+    @staticmethod
+    def _teacher_submission(
+        submission: TaskSubmission,
+        student: User,
+    ) -> TeacherTaskSubmissionResponse:
+        return TeacherTaskSubmissionResponse(
+            id=submission.id,
+            student_id=student.id,
+            student_name=student.full_name,
+            student_email=student.email,
+            attempt_number=submission.attempt_number,
+            submitted_at=TaskService._as_utc(submission.submitted_at),
+            grading_status=submission.grading_status,
+            score_points=submission.score_points if submission.grading_status == "evaluated" else None,
+            points_added=submission.points_added,
+            feedback=submission.feedback,
+            answers=[
+                TeacherExerciseSubmissionResponse(
+                    exercise_id=answer.exercise_id,
+                    representation=ProgramRepresentation.model_validate(answer.representation),
+                    grading_status=answer.grading_status,
+                    is_correct=answer.is_correct if answer.grading_status == "evaluated" else None,
+                    points_awarded=answer.points_awarded,
                     feedback=answer.feedback,
                 )
                 for answer in submission.answers

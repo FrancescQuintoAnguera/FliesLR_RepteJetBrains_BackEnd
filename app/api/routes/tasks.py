@@ -8,6 +8,7 @@ from app.models.schemas import (
     TaskStudentResponse,
     TaskSubmissionCreate,
     TaskSubmissionResponse,
+    TaskGradeInput,
     TaskTeacherResponse,
     TaskWrite,
     TeacherTaskSubmissionResponse,
@@ -79,3 +80,22 @@ def get_task_submissions(
     database: Session = Depends(get_database),
 ):
     return TaskService(database).get_task_submissions(task_id, current_user)
+
+
+@router.patch(
+    "/{task_id}/submissions/{submission_id}/grade",
+    response_model=TeacherTaskSubmissionResponse,
+)
+def grade_submission(
+    task_id: str,
+    submission_id: str,
+    payload: TaskGradeInput,
+    current_user: User = Depends(get_current_user),
+    database: Session = Depends(get_database),
+):
+    return TaskService(database).grade_submission(
+        task_id,
+        submission_id,
+        payload,
+        current_user,
+    )

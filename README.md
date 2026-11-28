@@ -36,6 +36,18 @@ Per defecte, el servei escolta a `http://127.0.0.1:8000`.
 
 Per parar el servei, prem `Ctrl+C` al terminal on està funcionant.
 
+## Carregar tasques d'exemple
+
+Primer registra un usuari amb rol `teacher` (per exemple, seguint l'exemple de registre de més avall). Després, des de l'arrel del projecte i amb l'entorn virtual activat, executa:
+
+```bash
+python -m scripts.seed_example_tasks --teacher-email teacher@example.com
+```
+
+El script afegeix tres tasques de programació per blocs amb sis exercicis en total: seqüències i operacions aritmètiques, bucles i condicions/comparacions. Cada exercici inclou grafs JSON inicials i de referència. Les dates de lliurament queden 30 dies en el futur. No crea usuaris ni lliuraments falsos; cal registrar estudiants per provar els enviaments i el professor els pot corregir manualment.
+
+La càrrega és idempotent: si s'executa de nou, no duplica les tasques d'exemple. Cal que el correu indicat siga d'un usuari existent amb rol `teacher`.
+
 ## Provar l'API
 
 Les peticions amb cos han d'enviar JSON amb la capçalera `Content-Type: application/json`. A Postman, selecciona **Body → raw → JSON**.
@@ -89,7 +101,9 @@ Les puntuacions noves comencen a `0`.
 
 ## Tasques i exercicis
 
-Només els usuaris amb rol `teacher` poden crear o editar tasques. El total de punts ha de ser la suma dels exercicis i cada tasca necessita una data límit amb zona horària. Els exercicis són programes visuals estructurats com a nodes i connexions. El docent defineix una representació inicial i una representació de referència privada per a l'avaluador d'IA. Els estudiants veuen l'enunciat i l'estat inicial, però mai la referència.
+Només els usuaris amb rol `teacher` poden crear, editar i corregir tasques. El total de punts ha de ser la suma dels exercicis i cada tasca necessita una data límit amb zona horària. Els exercicis són programes visuals estructurats com a nodes i connexions. El docent defineix una representació inicial i una representació de referència privada. Els estudiants veuen l'enunciat i l'estat inicial, però mai la referència. La correcció i la puntuació les fa el professor; no hi ha cap avaluador d'IA.
+
+Cada bloc té un `id` opac i únic generat per l'editor per identificar aquella instància, i un `type` que indica la definició del bloc (per exemple, `control_repeat` o `operator_add`). Les connexions apunten als `id` dels blocs, no al seu `type`. No cal un mòdul de blocs propi al backend mentre aquest només emmagatzemi els grafs i el professor els corregeixi manualment; es podrà afegir un catàleg quan calgui validar tipus i paràmetres específics de l'editor escollit.
 
 ### Crear una tasca (docent)
 
@@ -110,21 +124,21 @@ Només els usuaris amb rol `teacher` poden crear o editar tasques. El total de p
       "starter_representation": {
         "version": "1",
         "nodes": [
-          {"id": "start", "type": "start", "fields": {}},
-          {"id": "repeat", "type": "repeat", "fields": {"count": 3}}
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1001", "type": "event_start", "fields": {}},
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1002", "type": "control_repeat", "fields": {"count": 3}}
         ],
         "connections": [
-          {"id": "flow-1", "source": "start", "target": "repeat"}
+          {"id": "c41b03d9-84aa-4732-87f1-81c7a6e50001", "source": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1001", "target": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1002"}
         ]
       },
       "reference_representation": {
         "version": "1",
         "nodes": [
-          {"id": "start", "type": "start", "fields": {}},
-          {"id": "repeat", "type": "repeat", "fields": {"count": 5}}
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1001", "type": "event_start", "fields": {}},
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1002", "type": "control_repeat", "fields": {"count": 5}}
         ],
         "connections": [
-          {"id": "flow-1", "source": "start", "target": "repeat"}
+          {"id": "c41b03d9-84aa-4732-87f1-81c7a6e50001", "source": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1001", "target": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1002"}
         ]
       }
     },
@@ -136,22 +150,22 @@ Només els usuaris amb rol `teacher` poden crear o editar tasques. El total de p
       "starter_representation": {
         "version": "1",
         "nodes": [
-          {"id": "start", "type": "start", "fields": {}},
-          {"id": "calculate", "type": "math_operation", "fields": {"operator": "add"}},
-          {"id": "output", "type": "output", "fields": {}}
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1001", "type": "event_start", "fields": {}},
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1003", "type": "operator_add", "fields": {"operator": "add"}},
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1004", "type": "looks_say", "fields": {}}
         ],
         "connections": []
       },
       "reference_representation": {
         "version": "1",
         "nodes": [
-          {"id": "start", "type": "start", "fields": {}},
-          {"id": "calculate", "type": "math_operation", "fields": {"operator": "add"}},
-          {"id": "output", "type": "output", "fields": {}}
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1001", "type": "event_start", "fields": {}},
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1003", "type": "operator_add", "fields": {"operator": "add"}},
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1004", "type": "looks_say", "fields": {}}
         ],
         "connections": [
-          {"id": "flow-1", "source": "start", "target": "calculate"},
-          {"id": "flow-2", "source": "calculate", "target": "output"}
+          {"id": "c41b03d9-84aa-4732-87f1-81c7a6e50001", "source": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1001", "target": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1003"},
+          {"id": "c41b03d9-84aa-4732-87f1-81c7a6e50002", "source": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1003", "target": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1004"}
         ]
       }
     }
@@ -180,11 +194,11 @@ Les representacions de referència s'inclouen només en les respostes destinades
       "representation": {
         "version": "1",
         "nodes": [
-          {"id": "start", "type": "start", "fields": {}},
-          {"id": "repeat", "type": "repeat", "fields": {"count": 5}}
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1001", "type": "event_start", "fields": {}},
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1002", "type": "control_repeat", "fields": {"count": 5}}
         ],
         "connections": [
-          {"id": "flow-1", "source": "start", "target": "repeat"}
+          {"id": "c41b03d9-84aa-4732-87f1-81c7a6e50001", "source": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1001", "target": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1002"}
         ]
       }
     },
@@ -193,13 +207,13 @@ Les representacions de referència s'inclouen només en les respostes destinades
       "representation": {
         "version": "1",
         "nodes": [
-          {"id": "start", "type": "start", "fields": {}},
-          {"id": "calculate", "type": "math_operation", "fields": {"operator": "add"}},
-          {"id": "output", "type": "output", "fields": {}}
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1001", "type": "event_start", "fields": {}},
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1003", "type": "operator_add", "fields": {"operator": "add"}},
+          {"id": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1004", "type": "looks_say", "fields": {}}
         ],
         "connections": [
-          {"id": "flow-1", "source": "start", "target": "calculate"},
-          {"id": "flow-2", "source": "calculate", "target": "output"}
+          {"id": "c41b03d9-84aa-4732-87f1-81c7a6e50001", "source": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1001", "target": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1003"},
+          {"id": "c41b03d9-84aa-4732-87f1-81c7a6e50002", "source": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1003", "target": "b7a16e72-3f21-4c48-9b01-9a7f2c4d1004"}
         ]
       }
     }
@@ -207,11 +221,37 @@ Les representacions de referència s'inclouen només en les respostes destinades
 }
 ```
 
-Cada lliurament ha d'incloure una representació per exercici. Les connexions han de fer referència a nodes existents dins de la mateixa representació. Els intents es guarden com `pending` fins que l'agent d'IA s'integri; mentre són pendents no es declaren correctes/incorrectes ni s'afegeixen o resten punts. Es permeten quatre intents totals per estudiant i tasca. Els lliuraments després del termini es rebutgen (`409 Conflict`) i no resten punts. Quan s'integri l'avaluador, haurà de donar bastida i feedback sense revelar la representació de referència.
+Cada lliurament ha d'incloure una representació per exercici. Les connexions han de fer referència a nodes existents dins de la mateixa representació. Els lliuraments queden `pending` fins que un professor els corregeix. Només en corregir-los s'actualitzen la puntuació i l'historial. Es permeten quatre intents totals per estudiant i tasca. Els lliuraments després del termini es rebutgen (`409 Conflict`) i no resten punts.
 
 - `GET /api/tasks/{task_id}/submissions/me`: consulta els intents propis de l'estudiant.
 - `GET /api/tasks/{task_id}/submissions`: consulta els lliuraments d'una tasca (docents).
 - `GET /api/users/me/score-history`: consulta els canvis del balanç global.
+
+### Corregir una tasca (docent)
+
+`PATCH /api/tasks/{task_id}/submissions/{submission_id}/grade`
+
+```json
+{
+  "answers": [
+    {
+      "exercise_id": "<id de l'exercici 1>",
+      "is_correct": true,
+      "points_awarded": 7,
+      "feedback": "Ben resolt."
+    },
+    {
+      "exercise_id": "<id de l'exercici 2>",
+      "is_correct": false,
+      "points_awarded": 1,
+      "feedback": "Revisa l'ordre de les connexions."
+    }
+  ],
+  "feedback": "Has progressat; revisa els comentaris dels exercicis."
+}
+```
+
+Cal incloure exactament una qualificació per exercici. Els punts atorgats no poden superar el valor de cada exercici. La correcció és definitiva: no es pot tornar a corregir un lliurament ja qualificat.
 
 Consulta [`documentation/tasks-module.md`](documentation/tasks-module.md) per als contractes complets dels endpoints, les regles de puntuació i els codis de resposta.
 

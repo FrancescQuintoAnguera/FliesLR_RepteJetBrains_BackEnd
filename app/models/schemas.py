@@ -75,17 +75,31 @@ class RegisterResponse(BaseModel):
 class BlockNode(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str = Field(min_length=1, max_length=120)
-    type: str = Field(min_length=1, max_length=120)
+    id: str = Field(
+        min_length=1,
+        max_length=120,
+        description="Opaque unique identifier for this block instance; distinct from its block type.",
+    )
+    type: str = Field(
+        min_length=1,
+        max_length=120,
+        description="Block definition/type, such as control_repeat or operator_add.",
+    )
     fields: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def require_instance_id(self) -> "BlockNode":
+        if self.id == self.type:
+            raise ValueError("Block id must identify an instance, not repeat the block type")
+        return self
 
 
 class BlockConnection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str = Field(min_length=1, max_length=120)
-    source: str = Field(min_length=1, max_length=120)
-    target: str = Field(min_length=1, max_length=120)
+    id: str = Field(min_length=1, max_length=120, description="Opaque unique identifier for this connection.")
+    source: str = Field(min_length=1, max_length=120, description="ID of the source block instance.")
+    target: str = Field(min_length=1, max_length=120, description="ID of the target block instance.")
     source_port: str | None = Field(default=None, max_length=120)
     target_port: str | None = Field(default=None, max_length=120)
 
@@ -240,63 +254,22 @@ class TeacherTaskSubmissionResponse(BaseModel):
     answers: list[TeacherExerciseSubmissionResponse]
 
 
-class ExerciseAttemptContext(BaseModel):
-    exercise_id: str
-    representation: ProgramRepresentation
-    grading_status: str
-    feedback: str | None
-
-
-class TaskAttemptContext(BaseModel):
-    attempt_number: int
-    grading_status: str
-    feedback: str | None
-    answers: list[ExerciseAttemptContext]
-
-
-class ExerciseEvaluationContext(BaseModel):
-    exercise_id: str
-    title: str
-    learning_objective: str
-    prompt: str
-    maximum_points: int
-    starter_representation: ProgramRepresentation
-    reference_representation: ProgramRepresentation
-    student_representation: ProgramRepresentation
-
-
-class TaskEvaluationContext(BaseModel):
-    submission_id: str
-    task_id: str
-    student_id: str
-    attempt_number: int
-    exercises: list[ExerciseEvaluationContext]
-    previous_attempts: list[TaskAttemptContext]
-
-
-class ExerciseEvaluationInput(BaseModel):
+class ExerciseGradeInput(BaseModel):
     exercise_id: str
     is_correct: bool
     points_awarded: int = Field(ge=0)
-    feedback: str = Field(
-        max_length=4000,
-        description="A brief pedagogical hint that does not reveal corrected blocks or the final solution.",
-    )
+    feedback: str | None = Field(default=None, max_length=4000)
 
 
-class TaskEvaluationInput(BaseModel):
-    answers: list[ExerciseEvaluationInput] = Field(min_length=1)
-    feedback: str | None = Field(
-        default=None,
-        max_length=4000,
-        description="A brief pedagogical summary that does not reveal corrected blocks or the final solution.",
-    )
+class TaskGradeInput(BaseModel):
+    answers: list[ExerciseGradeInput] = Field(min_length=1)
+    feedback: str | None = Field(default=None, max_length=4000)
 
     @model_validator(mode="after")
-    def require_unique_exercise_evaluations(self) -> "TaskEvaluationInput":
+    def require_unique_exercise_grades(self) -> "TaskGradeInput":
         exercise_ids = [answer.exercise_id for answer in self.answers]
         if len(exercise_ids) != len(set(exercise_ids)):
-            raise ValueError("Each exercise can only be evaluated once")
+            raise ValueError("Each exercise can only be graded once")
         return self
 
 
