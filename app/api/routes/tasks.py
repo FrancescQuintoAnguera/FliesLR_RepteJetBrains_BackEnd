@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
@@ -12,6 +14,8 @@ from app.models.schemas import (
     TaskProgressResponse,
     TaskProgressUpdate,
     TaskTeacherResponse,
+    ExerciseAttemptResponse,
+    TaskTrackingResponse,
     TaskWrite,
     TeacherTaskSubmissionResponse,
 )
@@ -76,6 +80,45 @@ def submit_task(
     return TaskService(database).submit(task_id, payload, current_user)
 
 
+@router.post(
+    "/{task_id}/exercises/{exercise_id}/start",
+    response_model=ExerciseAttemptResponse,
+)
+def start_exercise(
+    task_id: str,
+    exercise_id: str,
+    current_user: User = Depends(get_current_user),
+    database: Session = Depends(get_database),
+):
+    return TaskService(database).start_exercise(task_id, exercise_id, current_user)
+
+
+@router.post(
+    "/{task_id}/exercises/{exercise_id}/pause",
+    response_model=ExerciseAttemptResponse,
+)
+def pause_exercise(
+    task_id: str,
+    exercise_id: str,
+    current_user: User = Depends(get_current_user),
+    database: Session = Depends(get_database),
+):
+    return TaskService(database).pause_exercise(task_id, exercise_id, current_user)
+
+
+@router.post(
+    "/{task_id}/exercises/{exercise_id}/complete",
+    response_model=ExerciseAttemptResponse,
+)
+def complete_exercise(
+    task_id: str,
+    exercise_id: str,
+    current_user: User = Depends(get_current_user),
+    database: Session = Depends(get_database),
+):
+    return TaskService(database).complete_exercise(task_id, exercise_id, current_user)
+
+
 @router.get("/{task_id}/submissions/me", response_model=list[TaskSubmissionResponse])
 def get_my_submissions(
     task_id: str,
@@ -83,6 +126,39 @@ def get_my_submissions(
     database: Session = Depends(get_database),
 ):
     return TaskService(database).get_my_submissions(task_id, current_user)
+
+
+@router.get("/{task_id}/tracking", response_model=TaskTrackingResponse)
+def get_task_tracking(
+    task_id: str,
+    search: str | None = Query(default=None, max_length=320),
+    status: Literal["pending", "evaluated"] | None = None,
+    current_user: User = Depends(get_current_user),
+    database: Session = Depends(get_database),
+):
+    return TaskService(database).get_task_tracking(
+        task_id,
+        current_user,
+        search=search,
+        grading_status=status,
+    )
+
+
+@router.get(
+    "/{task_id}/submissions/{submission_id}",
+    response_model=TeacherTaskSubmissionResponse,
+)
+def get_task_submission_detail(
+    task_id: str,
+    submission_id: str,
+    current_user: User = Depends(get_current_user),
+    database: Session = Depends(get_database),
+):
+    return TaskService(database).get_task_submission_detail(
+        task_id,
+        submission_id,
+        current_user,
+    )
 
 
 @router.post("/{task_id}/progress", response_model=TaskProgressResponse)

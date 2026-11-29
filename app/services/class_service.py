@@ -6,13 +6,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password, verify_password
-from app.models.domain import Class, ClassEnrollment, User, UserRole
+from app.models.domain import Class, ClassEnrollment, Topic, User, UserRole
 from app.models.schemas import (
     ClassCreate,
     ClassJoin,
     ClassResponse,
     ClassUpdate,
     JoinedClassResponse,
+    TopicCreate,
+    TopicResponse,
+    TopicUpdate,
 )
 from app.repositories.class_repository import ClassRepository
 
@@ -121,6 +124,68 @@ class ClassService:
         self.database.delete(enrollment)
         self.database.commit()
 
+    def create_topic(
+        self,
+        class_id: str,
+        payload: TopicCreate,
+        current_user: User,
+    ) -> TopicResponse:
+        school_class = self._get_owned_class(class_id, current_user)
+        name = payload.name.strip()
+        if not name:
+            raise HTTPException(status_code=422, detail="Topic name cannot be empty")
+        if self.classes.get_topic_by_name(school_class.id, name) is not None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Topic name already exists in this class")
+        topic = Topic(
+            id=str(uuid.uuid4()),
+            class_id=school_class.id,
+            name=name,
+            position=(
+                payload.position
+                if payload.position is not None
+                else self.classes.get_next_topic_position(school_class.id)
+            ),
+        )
+        try:
+            return self._topic_response(self.classes.create_topic(topic))
+        except IntegrityError as exc:
+            self.database.rollback()
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Topic position already exists") from exc
+
+    def list_topics(self, class_id: str, current_user: User) -> list[TopicResponse]:
+        school_class = self._get_visible_class(class_id, current_user)
+        return [
+            self._topic_response(topic)
+            for topic in self.classes.get_topics_for_class(school_class.id)
+        ]
+
+    def update_topic(
+        self,
+        class_id: str,
+        topic_id: str,
+        payload: TopicUpdate,
+        current_user: User,
+    ) -> TopicResponse:
+        school_class = self._get_owned_class(class_id, current_user)
+        topic = self.classes.get_topic_by_id(topic_id)
+        if topic is None or topic.class_id != school_class.id:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Topic not found")
+        if payload.name is not None:
+            name = payload.name.strip()
+            if not name:
+                raise HTTPException(status_code=422, detail="Topic name cannot be empty")
+            existing = self.classes.get_topic_by_name(school_class.id, name)
+            if existing is not None and existing.id != topic.id:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Topic name already exists in this class")
+            topic.name = name
+        if payload.position is not None:
+            topic.position = payload.position
+        try:
+            return self._topic_response(self.classes.update_topic(topic))
+        except IntegrityError as exc:
+            self.database.rollback()
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Topic position already exists") from exc
+
     def _get_owned_class(self, class_id: str, current_user: User) -> Class:
         school_class = self.classes.get_by_id(class_id)
         if school_class is None:
@@ -156,4 +221,13 @@ class ClassService:
             created_at=school_class.created_at.replace(tzinfo=timezone.utc) if school_class.created_at.tzinfo is None else school_class.created_at.astimezone(timezone.utc),
             student_ids=[enrollment.user_id for enrollment in school_class.enrollments],
             student_count=len(school_class.enrollments),
+        )
+
+    @staticmethod
+    def _topic_response(topic: Topic) -> TopicResponse:
+        return TopicResponse(
+            id=topic.id,
+            class_id=topic.class_id,
+            name=topic.name,
+            position=topic.position,
         )

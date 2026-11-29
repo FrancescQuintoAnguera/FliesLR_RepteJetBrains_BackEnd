@@ -85,12 +85,25 @@ def _remove_numeric_scoring() -> None:
                             created_by_id VARCHAR NOT NULL,
                             created_at DATETIME NOT NULL,
                             class_id VARCHAR,
+                            topic_id VARCHAR,
+                            position INTEGER NOT NULL DEFAULT 0,
                             PRIMARY KEY (id),
                             FOREIGN KEY(created_by_id) REFERENCES users (id),
-                            FOREIGN KEY(class_id) REFERENCES classes (id) ON DELETE SET NULL
+                            FOREIGN KEY(class_id) REFERENCES classes (id) ON DELETE SET NULL,
+                            FOREIGN KEY(topic_id) REFERENCES topics (id) ON DELETE RESTRICT
                         )
                         """,
-                        ("id", "title", "description", "due_at", "created_by_id", "created_at", "class_id"),
+                        (
+                            "id",
+                            "title",
+                            "description",
+                            "due_at",
+                            "created_by_id",
+                            "created_at",
+                            "class_id",
+                            "topic_id",
+                            "position",
+                        ),
                     )
                     _sqlite_rebuild_without_column(
                         connection,
@@ -153,12 +166,17 @@ def _remove_numeric_scoring() -> None:
 def create_database() -> None:
     Base.metadata.create_all(bind=engine)
     migrations = {
-        "tasks": {"class_id": "VARCHAR"},
+        "tasks": {
+            "class_id": "VARCHAR",
+            "topic_id": "VARCHAR",
+            "position": "INTEGER NOT NULL DEFAULT 0",
+        },
         "exercises": {
             "learning_objective": "TEXT NOT NULL DEFAULT ''",
             "starter_representation": "JSON NOT NULL DEFAULT '{}'",
             "reference_representation": "JSON NOT NULL DEFAULT '{}'",
         },
+        "task_progress": {"updated_at": "DATETIME"},
         "task_submissions": {
             "grading_status": "VARCHAR(20) NOT NULL DEFAULT 'pending'",
             "feedback": "TEXT",
@@ -181,6 +199,10 @@ def create_database() -> None:
                     connection.execute(
                         text(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_definition}")
                     )
+                    if table_name == "task_progress" and column_name == "updated_at":
+                        connection.execute(
+                            text("UPDATE task_progress SET updated_at = CURRENT_TIMESTAMP WHERE updated_at IS NULL")
+                        )
                     if table_name in {"task_submissions", "exercise_submissions"} and column_name == "grading_status":
                         connection.execute(
                             text(f"UPDATE {table_name} SET grading_status = 'legacy'")

@@ -1,6 +1,6 @@
 import json
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
@@ -75,6 +75,23 @@ class ClassCreate(BaseModel):
 class ClassUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     password: str | None = Field(default=None, min_length=8, max_length=128)
+
+
+class TopicCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    position: int | None = Field(default=None, ge=0)
+
+
+class TopicUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    position: int | None = Field(default=None, ge=0)
+
+
+class TopicResponse(BaseModel):
+    id: str
+    class_id: str
+    name: str
+    position: int
 
 
 class ClassJoin(BaseModel):
@@ -189,6 +206,8 @@ class ExerciseInput(BaseModel):
 
 class TaskWrite(BaseModel):
     class_id: str
+    topic_id: str | None = None
+    position: int | None = Field(default=None, ge=0)
     title: str = Field(min_length=1, max_length=160)
     description: str = Field(default="", max_length=10000)
     due_at: datetime
@@ -224,6 +243,10 @@ class ExerciseStudentResponse(BaseModel):
 class TaskTeacherResponse(BaseModel):
     id: str
     class_id: str | None
+    topic_id: str | None
+    topic_name: str | None
+    topic_position: int | None
+    position: int
     title: str
     description: str
     due_at: datetime
@@ -235,6 +258,10 @@ class TaskTeacherResponse(BaseModel):
 class TaskStudentResponse(BaseModel):
     id: str
     class_id: str | None
+    topic_id: str | None
+    topic_name: str | None
+    topic_position: int | None
+    position: int
     title: str
     description: str
     due_at: datetime
@@ -273,6 +300,60 @@ class TaskProgressResponse(BaseModel):
     points: int
     elapsed_seconds: int
     status: str
+    updated_at: datetime
+
+
+class ExerciseAttemptResponse(BaseModel):
+    id: str
+    task_id: str
+    exercise_id: str
+    attempt_number: int
+    started_at: datetime
+    completed_at: datetime | None
+    duration_seconds: int
+    duration: str
+    status: Literal["in_progress", "paused", "completed"]
+
+
+class ExerciseTimeMetricResponse(BaseModel):
+    exercise_id: str
+    title: str
+    position: int
+    completed_attempts: int
+    average_duration_seconds: float | None
+    average_duration: str
+    total_duration_seconds: int
+
+
+class StudentCurrentProgressResponse(BaseModel):
+    student_id: str
+    student_name: str
+    student_email: EmailStr
+    topic_id: str | None
+    topic_name: str | None
+    topic_order: int | None
+    task_id: str | None
+    task_title: str | None
+    task_order: int | None
+    current_exercise_id: str | None
+    current_exercise_title: str | None
+    completed_tasks: int
+    total_tasks: int
+    progress_percentage: float = Field(ge=0, le=100)
+    activity_status: Literal["not_started", "in_progress", "completed", "stopped"]
+    time_spent_seconds: int
+    formatted_time: str
+
+
+class TaskProgressDistributionResponse(BaseModel):
+    topic_id: str | None
+    topic_name: str | None
+    topic_order: int | None
+    task_id: str | None
+    task_title: str | None
+    task_order: int | None
+    activity_status: Literal["not_started", "in_progress", "completed", "stopped"]
+    student_count: int
 
 
 class ExerciseSubmissionResponse(BaseModel):
@@ -302,6 +383,10 @@ class TeacherExerciseSubmissionResponse(BaseModel):
     grading_status: str
     is_correct: bool | None
     feedback: str | None
+    duration_seconds: int | None = None
+    duration: str = "-"
+    average_duration_seconds: float | None = None
+    average_duration: str = "-"
 
 
 class TeacherTaskSubmissionResponse(BaseModel):
@@ -316,6 +401,40 @@ class TeacherTaskSubmissionResponse(BaseModel):
     feedback: str | None
     answers: list[TeacherExerciseSubmissionResponse]
     graded_at: datetime | None = None
+    elapsed_seconds: int | None = None
+
+
+class TaskTrackingSubmissionResponse(BaseModel):
+    submission_id: str
+    student_id: str
+    student_name: str
+    student_email: EmailStr
+    submitted_at: datetime
+    status: str
+    elapsed_seconds: int | None
+    grade: float | None
+    feedback: str | None
+    current_progress: StudentCurrentProgressResponse | None = None
+
+
+class TaskDeliveryStatusSummary(BaseModel):
+    status: Literal["no_submissions", "in_progress", "completed"]
+    total_submissions: int
+    pending: int
+    evaluated: int
+    not_submitted: int
+
+
+class TaskTrackingResponse(BaseModel):
+    students_with_submissions: int
+    average_time: str
+    participation: float = Field(ge=0, le=100)
+    total_submissions: int
+    delivery_status: TaskDeliveryStatusSummary
+    submissions: list[TaskTrackingSubmissionResponse]
+    exercise_metrics: list[ExerciseTimeMetricResponse]
+    student_progress: list[StudentCurrentProgressResponse]
+    classroom_distribution: list[TaskProgressDistributionResponse]
 
 
 class ExerciseGradeInput(BaseModel):

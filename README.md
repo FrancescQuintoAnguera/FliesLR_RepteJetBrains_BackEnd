@@ -203,7 +203,7 @@ Endpoints disponibles:
 
 Les respostes de classe inclouen `student_count`, el nombre d'estudiants inscrits. El recompte és `0` si encara no hi ha cap estudiant.
 
-Les tasques han d'indicar `class_id`. Els estudiants només poden consultar i lliurar tasques de les classes on estan inscrits.
+Els docents poden organitzar les tasques per temes amb `POST/GET /api/classes/{class_id}/topics` i actualitzar-los amb `PATCH /api/classes/{class_id}/topics/{topic_id}`. Les tasques poden incloure `topic_id` i `position` per indicar el tema i l'ordre. Les tasques han d'indicar `class_id`. Els estudiants només poden consultar i lliurar tasques de les classes on estan inscrits.
 
 ## Tasques i exercicis
 
@@ -332,6 +332,10 @@ Cada lliurament ha d'incloure una representació per exercici. Les connexions ha
 
 - `GET /api/tasks/{task_id}/submissions/me`: consulta els intents propis de l'estudiant.
 - `GET /api/tasks/{task_id}/submissions`: consulta els lliuraments d'una tasca (docents).
+- `GET /api/tasks/{task_id}/tracking`: consulta KPIs i lliuraments, amb filtres `search` i `status` (docent propietari o administrador).
+- `GET /api/tasks/{task_id}/submissions/{submission_id}`: consulta el detall complet d'un lliurament (docent propietari o administrador).
+
+Un estudiant pot registrar el temps actiu d'un exercici amb `POST /api/tasks/{task_id}/exercises/{exercise_id}/start`, `/pause` i `/complete`. Els temps es mesuren al servidor; `tracking` retorna mitjanes per exercici, progrés actual per alumne i distribució de l'aula.
 
 ### Corregir una tasca (docent)
 

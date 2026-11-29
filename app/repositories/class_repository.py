@@ -1,7 +1,7 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models.domain import Class, ClassEnrollment, Task, User
+from app.models.domain import Class, ClassEnrollment, Task, Topic, User
 
 
 class ClassRepository:
@@ -42,6 +42,25 @@ class ClassRepository:
         )
         return list(self.database.scalars(statement).unique())
 
+    def get_topics_for_class(self, class_id: str) -> list[Topic]:
+        statement = (
+            select(Topic)
+            .where(Topic.class_id == class_id)
+            .order_by(Topic.position, Topic.id)
+        )
+        return list(self.database.scalars(statement))
+
+    def get_topic_by_id(self, topic_id: str) -> Topic | None:
+        return self.database.get(Topic, topic_id)
+
+    def get_topic_by_name(self, class_id: str, name: str) -> Topic | None:
+        statement = select(Topic).where(Topic.class_id == class_id, Topic.name == name)
+        return self.database.scalar(statement)
+
+    def get_next_topic_position(self, class_id: str) -> int:
+        statement = select(func.coalesce(func.max(Topic.position), -1) + 1).where(Topic.class_id == class_id)
+        return int(self.database.scalar(statement) or 0)
+
     def get_enrollment(self, class_id: str, user_id: str) -> ClassEnrollment | None:
         statement = select(ClassEnrollment).where(
             ClassEnrollment.class_id == class_id,
@@ -57,6 +76,17 @@ class ClassRepository:
     def update(self, school_class: Class) -> Class:
         self.database.commit()
         return self.get_by_id(school_class.id) or school_class
+
+    def create_topic(self, topic: Topic) -> Topic:
+        self.database.add(topic)
+        self.database.commit()
+        self.database.refresh(topic)
+        return topic
+
+    def update_topic(self, topic: Topic) -> Topic:
+        self.database.commit()
+        self.database.refresh(topic)
+        return topic
 
     def delete(self, school_class: Class) -> None:
         self.database.delete(school_class)

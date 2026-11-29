@@ -10,6 +10,9 @@ from app.models.schemas import (
     ClassResponse,
     ClassUpdate,
     JoinedClassResponse,
+    TopicCreate,
+    TopicResponse,
+    TopicUpdate,
 )
 from app.services.class_service import ClassService
 
@@ -24,6 +27,36 @@ def create_class(payload: ClassCreate, current_user: User = Depends(get_current_
 @router.get("", response_model=list[ClassResponse])
 def list_classes(current_user: User = Depends(get_current_user), database: Session = Depends(get_database)):
     return ClassService(database).list(current_user)
+
+
+@router.post("/{class_id}/topics", response_model=TopicResponse, status_code=201)
+def create_topic(
+    class_id: str,
+    payload: TopicCreate,
+    current_user: User = Depends(get_current_user),
+    database: Session = Depends(get_database),
+):
+    return ClassService(database).create_topic(class_id, payload, current_user)
+
+
+@router.get("/{class_id}/topics", response_model=list[TopicResponse])
+def list_topics(
+    class_id: str,
+    current_user: User = Depends(get_current_user),
+    database: Session = Depends(get_database),
+):
+    return ClassService(database).list_topics(class_id, current_user)
+
+
+@router.patch("/{class_id}/topics/{topic_id}", response_model=TopicResponse)
+def update_topic(
+    class_id: str,
+    topic_id: str,
+    payload: TopicUpdate,
+    current_user: User = Depends(get_current_user),
+    database: Session = Depends(get_database),
+):
+    return ClassService(database).update_topic(class_id, topic_id, payload, current_user)
 
 
 @router.get("/{class_id}", response_model=ClassResponse)

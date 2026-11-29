@@ -306,6 +306,51 @@ GET /api/classes/3a1cb2c2-8b4d-4c1e-a6f1-9f4dc9fe1234
 
 Un `admin` puede consultar cualquier clase.
 
+### `POST /api/classes/{class_id}/topics`
+
+Crea un tema en una clase. Disponible para el propietario de la clase y para `admin`.
+
+Body:
+
+```json
+{
+  "name": "Variables",
+  "position": 0
+}
+```
+
+`position` es opcional; si se omite, el tema se añade al final. Los nombres y las posiciones deben ser únicos dentro de la clase.
+
+### `GET /api/classes/{class_id}/topics`
+
+Lista los temas de una clase en orden de `position`. Disponible para los usuarios que pueden consultar la clase.
+
+Respuesta:
+
+```json
+[
+  {
+    "id": "topic-id",
+    "class_id": "class-id",
+    "name": "Variables",
+    "position": 0
+  }
+]
+```
+
+### `PATCH /api/classes/{class_id}/topics/{topic_id}`
+
+Actualiza el nombre o la posición de un tema. Disponible para el propietario de la clase y para `admin`. Ambos campos son opcionales.
+
+Body:
+
+```json
+{
+  "name": "Variables y operaciones",
+  "position": 1
+}
+```
+
 ### `PUT /api/classes/{class_id}`
 
 Modifica una clase. Disponible para el propietario y para `admin`.
@@ -395,6 +440,8 @@ Body completo:
 ```json
 {
   "class_id": "3a1cb2c2-8b4d-4c1e-a6f1-9f4dc9fe1234",
+  "topic_id": "topic-id",
+  "position": 0,
   "title": "Variables y operaciones",
   "description": "Practica conceptos básicos",
   "due_at": "2099-01-30T18:00:00Z",
@@ -455,6 +502,7 @@ Body completo:
 ```
 
 `class_id` es obligatorio y debe identificar una clase existente. Los profesores solo pueden usar clases propias; los administradores pueden usar cualquier clase. `due_at` debe incluir zona horaria y estar en el futuro.
+`topic_id` y `position` son opcionales: `topic_id` asocia la tarea a un tema de la misma clase y, si se omite `position`, la tarea se añade al final del tema. Una tarea puede no tener tema. En una actualización, si se omite `topic_id` o `position`, se conserva la asociación o el orden existente.
 Las tareas creadas con versiones anteriores que ya tengan `class_id` nulo no se reasignan automáticamente; inclúyeles una clase al actualizarlas.
 
 ### `GET /api/tasks`
@@ -517,6 +565,32 @@ Body:
 
 La operación sustituye la lista completa de ejercicios.
 `class_id` también es obligatorio en las actualizaciones y no puede ser `null`.
+
+### Seguimiento del tiempo de ejercicios (estudiante)
+
+Los siguientes endpoints solo están disponibles para `student` y registran el tiempo con el reloj del servidor. El alumno solo puede operar sobre sus propias sesiones y sobre tareas visibles para él. No se aceptan timestamps ni duraciones enviados por el cliente.
+
+- `POST /api/tasks/{task_id}/exercises/{exercise_id}/start`: inicia el intento o reanuda uno pausado. Repetirlo mientras el intento ya está activo es idempotente.
+- `POST /api/tasks/{task_id}/exercises/{exercise_id}/pause`: pausa el intento y acumula el tiempo activo.
+- `POST /api/tasks/{task_id}/exercises/{exercise_id}/complete`: completa el intento. Debe existir un intento iniciado; al volver a iniciar un ejercicio ya completado se crea un nuevo intento.
+
+Cada endpoint devuelve el intento actualizado:
+
+```json
+{
+  "id": "attempt-id",
+  "task_id": "task-id",
+  "exercise_id": "exercise-id",
+  "attempt_number": 1,
+  "started_at": "2026-11-28T22:00:00Z",
+  "completed_at": null,
+  "duration_seconds": 75,
+  "duration": "1m 15s",
+  "status": "in_progress"
+}
+```
+
+`status` puede ser `in_progress`, `paused` o `completed`. Si se entrega la tarea mientras hay intentos activos o pausados, el servidor los cierra. Los promedios por ejercicio incluyen solo intentos completados; los intentos en curso pueden contribuir al tiempo parcial del alumno y al KPI global de la tarea.
 
 ### `DELETE /api/tasks/{task_id}`
 
@@ -634,6 +708,108 @@ Disponible para `teacher` y `admin`.
 No tiene body.
 
 Un `admin` puede consultar los envíos de cualquier tarea.
+
+### `GET /api/tasks/{task_id}/tracking`
+
+Devuelve las métricas y el listado de entregas de una tarea. Disponible para el profesor propietario y para `admin`.
+
+Filtros opcionales:
+
+- `search`: busca parcialmente por nombre completo o correo del alumno.
+- `status`: `pending` o `evaluated`. Si se omite, incluye todos los estados.
+
+Los filtros solo afectan al listado `submissions`; los indicadores y `delivery_status` siempre representan la tarea completa.
+Además del listado de entregas, la respuesta incluye `exercise_metrics`, `student_progress` y `classroom_distribution`.
+
+Respuesta:
+
+```json
+{
+  "students_with_submissions": 2,
+  "average_time": "14m 30s",
+  "participation": 66.67,
+  "total_submissions": 2,
+  "delivery_status": {
+    "status": "in_progress",
+    "total_submissions": 2,
+    "pending": 1,
+    "evaluated": 1,
+    "not_submitted": 1
+  },
+  "submissions": [
+    {
+      "submission_id": "submission-id",
+      "student_id": "student-id",
+      "student_name": "Student Name",
+      "student_email": "student@example.com",
+      "submitted_at": "2026-11-28T22:00:00Z",
+      "status": "pending",
+      "elapsed_seconds": 870,
+      "grade": null,
+      "feedback": null,
+      "current_progress": null
+    }
+  ],
+  "exercise_metrics": [
+    {
+      "exercise_id": "exercise-id",
+      "title": "Exercise 1",
+      "position": 0,
+      "completed_attempts": 2,
+      "average_duration_seconds": 255,
+      "average_duration": "4m 15s",
+      "total_duration_seconds": 510
+    }
+  ],
+  "student_progress": [
+    {
+      "student_id": "student-id",
+      "student_name": "Student Name",
+      "student_email": "student@example.com",
+      "topic_id": "topic-id",
+      "topic_name": "Variables",
+      "topic_order": 0,
+      "task_id": "task-id",
+      "task_title": "Variables y operaciones",
+      "task_order": 0,
+      "current_exercise_id": "exercise-id",
+      "current_exercise_title": "Exercise 1",
+      "completed_tasks": 1,
+      "total_tasks": 3,
+      "progress_percentage": 33.33,
+      "activity_status": "in_progress",
+      "time_spent_seconds": 870,
+      "formatted_time": "14m 30s"
+    }
+  ],
+  "classroom_distribution": [
+    {
+      "topic_id": "topic-id",
+      "topic_name": "Variables",
+      "topic_order": 0,
+      "task_id": "task-id",
+      "task_title": "Variables y operaciones",
+      "task_order": 0,
+      "activity_status": "in_progress",
+      "student_count": 1
+    }
+  ]
+}
+```
+
+`students_with_submissions` cuenta alumnos únicos; `total_submissions` cuenta todos los intentos. `participation` es el porcentaje de alumnos con entrega respecto a las matrículas de la clase y vale `0` si no hay alumnos matriculados. `average_time` es la media del tiempo total registrado por alumno en los ejercicios de esta tarea; incluye el intervalo activo parcial y no usa `elapsed_seconds` legado. Los alumnos sin intentos no entran en la media. Si no hay tiempos o la media es cero, devuelve `"-"`.
+
+`delivery_status.status` puede ser `no_submissions`, `in_progress` o `completed`. El estado es `completed` cuando todos los alumnos matriculados han entregado y todas las entregas están evaluadas. `not_submitted` cuenta alumnos matriculados sin entrega. Las entregas tardías no aparecen: la API rechaza entregas posteriores a la fecha límite.
+
+`exercise_metrics` devuelve un elemento por ejercicio. `average_duration_seconds` y `average_duration` se calculan solo con intentos completados; si aún no hay ninguno, el tiempo medio es `null` y el texto es `"-"`.
+
+`student_progress` incluye el progreso actual de los alumnos matriculados. `progress_percentage` es el porcentaje de tareas completadas dentro del tema actual (o del grupo de tareas sin tema). `activity_status` puede ser `not_started`, `in_progress`, `completed` o `stopped`; una sesión pausada o sin actualización durante más de cinco minutos se considera `stopped`. `time_spent_seconds` y `formatted_time` incluyen el tiempo registrado en los ejercicios de la tarea actual.
+
+`classroom_distribution` agrupa los alumnos por tema, tarea y estado de actividad. Los campos de tema o tarea pueden ser `null` si el alumno todavía no ha empezado o la tarea no pertenece a un tema. La información agregada solo es visible para el profesor propietario o para `admin`.
+
+### `GET /api/tasks/{task_id}/submissions/{submission_id}`
+
+Devuelve el detalle completo de una entrega, incluidas las representaciones enviadas, feedback y nota guardada. Disponible para el profesor propietario y para `admin`. También incluye `elapsed_seconds` cuando existe progreso registrado, y en cada respuesta de ejercicio añade `duration_seconds`, `duration`, `average_duration_seconds` y `average_duration` cuando hay datos de cronometraje. La media por ejercicio utiliza solo intentos completados.
 
 ### `PATCH /api/tasks/{task_id}/submissions/{submission_id}/grade`
 
