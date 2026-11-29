@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.core.database import Base
-from app.models.domain import Exercise, Task, TaskProgress, User, UserRole
+from app.models.domain import Class, ClassEnrollment, Exercise, Task, TaskProgress, User, UserRole
 from app.models.schemas import (
     ExerciseAnswerInput,
     ExerciseGradeInput,
@@ -47,12 +47,25 @@ class TaskAccessTests(unittest.TestCase):
             password_hash="unused",
             role=UserRole.STUDENT,
         )
+        self.school_class = Class(
+            id="class",
+            name="Class",
+            password_hash="unused",
+            teacher=self.teacher,
+        )
+        self.database.add_all(
+            [
+                ClassEnrollment(id="student-enrollment", school_class=self.school_class, student=self.student),
+                ClassEnrollment(id="second-student-enrollment", school_class=self.school_class, student=self.second_student),
+            ]
+        )
         self.task = Task(
             id="public-task",
             title="Public task",
             description="",
             due_at=datetime.now(timezone.utc) + timedelta(days=1),
             created_by_id=self.teacher.id,
+            school_class=self.school_class,
             exercises=[
                 Exercise(
                     id="exercise",
@@ -67,7 +80,7 @@ class TaskAccessTests(unittest.TestCase):
         self.database.add_all([self.teacher, self.student, self.second_student, self.task])
         self.database.commit()
 
-    def test_student_can_submit_and_view_own_submission_on_unassigned_task(self) -> None:
+    def test_student_can_submit_and_view_own_submission_on_enrolled_class_task(self) -> None:
         service = TaskService(self.database)
         payload = TaskSubmissionCreate(
             answers=[
@@ -101,6 +114,7 @@ class TaskAccessTests(unittest.TestCase):
             self.task.id,
             submission.id,
             TaskGradeInput(
+                grade=8,
                 answers=[ExerciseGradeInput(exercise_id="exercise", is_correct=True, feedback="First comment")],
                 feedback="First submission comment",
             ),
@@ -115,6 +129,7 @@ class TaskAccessTests(unittest.TestCase):
             self.task.id,
             submission.id,
             TaskGradeInput(
+                grade=7.5,
                 answers=[ExerciseGradeInput(exercise_id="exercise", is_correct=False, feedback="Updated comment")],
                 feedback="Updated submission comment",
             ),
@@ -125,7 +140,14 @@ class TaskAccessTests(unittest.TestCase):
         self.assertEqual(updated.answers[0].is_correct, False)
         self.assertEqual(updated.answers[0].feedback, "Updated comment")
         self.assertEqual(updated.feedback, "Updated submission comment")
+        self.assertEqual(updated.grade, 7.5)
         self.assertGreater(updated.graded_at, previous_graded_at)
+        persisted_grade = service.tasks.get_grade(self.task.id, self.student.id)
+        self.assertEqual(float(persisted_grade.grade), 7.5)
+        self.assertEqual(
+            service.get_my_submissions(self.task.id, self.student)[0].grade,
+            7.5,
+        )
 
     def test_students_cannot_list_all_submissions(self) -> None:
         with self.assertRaises(HTTPException) as error:

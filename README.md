@@ -19,6 +19,17 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
+En Windows (PowerShell), pots fer servir:
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+No cal activar l'entorn virtual si executes Python amb la ruta `.venv\Scripts\python.exe`.
+
 Edita `.env` i configura `JWT_SECRET_KEY` amb un valor aleatori i privat abans d'utilitzar el servei. No comparteixis ni pugis el fitxer `.env`.
 
 ## Arrencar el servei
@@ -26,6 +37,12 @@ Edita `.env` i configura `JWT_SECRET_KEY` amb un valor aleatori i privat abans d
 ```bash
 source .venv/bin/activate
 uvicorn app.main:app --reload
+```
+
+En Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
 Per defecte, el servei escolta a `http://127.0.0.1:8000`.
@@ -36,13 +53,48 @@ Per defecte, el servei escolta a `http://127.0.0.1:8000`.
 
 Per parar el servei, prem `Ctrl+C` al terminal on està funcionant.
 
-## Carregar tasques d'exemple
+## Carregar totes les dades de demostració
 
-Primer registra un usuari amb rol `teacher` (per exemple, seguint l'exemple de registre de més avall). Després, des de l'arrel del projecte i amb l'entorn virtual activat, executa:
+Per omplir la base SQLite local amb dades de prova, configura aquestes contrasenyes a `.env` (fes servir valors locals i no pugis mai `.env` al repositori):
+
+```dotenv
+DEMO_ADMIN_PASSWORD=<choose-a-private-password>
+DEMO_TEACHER_PASSWORD=<choose-a-private-password>
+DEMO_STUDENT_PASSWORD=<choose-a-private-password>
+DEMO_CLASS_PASSWORD=<choose-a-private-password>
+```
+
+Executa des de l'arrel del projecte:
 
 ```bash
-python -m scripts.seed_example_tasks --teacher-email teacher@example.com
+./.venv/bin/python -m scripts.seed_demo
 ```
+
+En Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.seed_demo
+```
+
+El seeder és idempotent i només afegeix dades que falten. Crea comptes per a `demo.admin@example.com`, `demo.teacher@example.com`, `demo.student1@example.com` i `demo.student2@example.com`, una classe, tres tasques amb sis exercicis, dues matrícules, sis lliuraments amb les seves respostes, tres notes i sis registres de progrés. També permet iniciar sessió amb els comptes de demostració utilitzant les contrasenyes que has configurat. Només s'executa amb bases de dades SQLite i no elimina ni sobreescriu registres existents.
+
+## Carregar tasques d'exemple
+
+Per carregar únicament les tasques d'exemple, primer registra un usuari amb rol `teacher` i crea una classe. Després, des de l'arrel del projecte i amb l'entorn virtual activat, executa:
+
+```bash
+python -m scripts.seed_example_tasks \
+  --teacher-email teacher@example.com \
+  --class-id <class-id>
+```
+
+En Windows (PowerShell), executa-ho en una sola línia:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.seed_example_tasks --teacher-email teacher@example.com --class-id <class-id>
+```
+
+La classe ha d'existir i pertànyer al professor indicat.
 
 El script afegeix tres tasques de programació per blocs amb sis exercicis en total: seqüències i operacions aritmètiques, bucles i condicions/comparacions. Cada exercici inclou grafs JSON inicials i de referència. Les dates de lliurament queden 30 dies en el futur. No crea usuaris ni lliuraments falsos; cal registrar estudiants per provar els enviaments i el professor els pot corregir manualment.
 
@@ -66,6 +118,25 @@ Les peticions amb cos han d'enviar JSON amb la capçalera `Content-Type: applica
 ```
 
 Els rols admesos són `student` i `teacher`. El correu ha de ser únic i la contrasenya ha de tenir com a mínim 8 caràcters.
+
+### Crear l'usuari administrador inicial
+
+El rol `admin` no es pot assignar mitjançant el registre públic. Crea el compte inicial des de la terminal:
+
+```bash
+python -m scripts.seed_admin \
+  --email admin@example.com \
+  --full-name "Initial Administrator" \
+  --password "change-this-password"
+```
+
+En Windows (PowerShell), executa-ho en una sola línia:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.seed_admin --email admin@example.com --full-name "Initial Administrator" --password "change-this-password"
+```
+
+L'script és idempotent i només actualitza el compte quan ja existeix amb rol `admin`. Els administradors autenticats poden consultar tots els usuaris amb `GET /api/users/admin`, totes les classes amb `GET /api/classes` i totes les tasques amb `GET /api/tasks`.
 
 ### Iniciar sessió
 
@@ -208,7 +279,7 @@ Cada bloc té un `id` opac i únic generat per l'editor per identificar aquella 
 
 La data de l'exemple és només orientativa: `due_at` ha de ser posterior a l'hora actual. La resposta inclou els identificadors dels exercicis; desa'ls per preparar els lliuraments. El docent pot modificar una tasca amb `PUT /api/tasks/{task_id}` només abans que hi hagi cap lliurament.
 
-L'identificador de la tasca es genera automàticament; no l'incloguis al cos de `POST /api/tasks`. `class_id` és opcional: si l'envies, ha de ser el d'una classe existent de la qual siguis docent.
+L'identificador de la tasca es genera automàticament; no l'incloguis al cos de `POST /api/tasks`. `class_id` és obligatori i ha de ser el d'una classe existent de la qual siguis docent. Un administrador pot utilitzar qualsevol classe existent.
 
 ### Consultar les tasques
 
@@ -295,6 +366,13 @@ La configuració inicial desa SQLite a `app.db`, a l'arrel del projecte. Per esb
 ```bash
 rm -f app.db
 uvicorn app.main:app --reload
+```
+
+En Windows (PowerShell), atura primer el servidor i executa:
+
+```powershell
+Remove-Item .\app.db
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
 La base de dades i les taules es creen quan arrenca l'aplicació. **Aquesta operació elimina permanentment els usuaris i les contrasenyes emmagatzemades de la base local.** Atura primer el servidor si està en funcionament. Si `DATABASE_URL` apunta a una altra ubicació, elimina el fitxer indicat per aquesta configuració, no `app.db`.

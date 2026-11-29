@@ -64,6 +64,7 @@ class StudentTaskListTests(unittest.TestCase):
                     description="",
                     due_at=datetime.now(timezone.utc) + timedelta(days=1),
                     created_by_id=teacher.id,
+                    school_class=joined_class,
                 ),
                 Task(
                     id="other-task",
@@ -83,6 +84,24 @@ class StudentTaskListTests(unittest.TestCase):
         self.assertEqual(
             {task.title for task in tasks},
             {"Assigned task", "Bucles"},
+        )
+
+    def test_administrator_sees_all_tasks(self) -> None:
+        administrator = User(
+            id="administrator",
+            email="administrator@example.com",
+            full_name="Administrator",
+            password_hash="unused",
+            role=UserRole.ADMIN,
+        )
+        self.database.add(administrator)
+        self.database.commit()
+
+        tasks = TaskService(self.database).list_tasks(administrator)
+
+        self.assertEqual(
+            {task.title for task in tasks},
+            {"Assigned task", "Bucles", "Other class task"},
         )
 
 

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 
 from app.core.database import SessionLocal, create_database
-from app.models.domain import Exercise, Task, User, UserRole
+from app.models.domain import Class, Exercise, Task, User, UserRole
 from app.models.schemas import ProgramRepresentation, TaskWrite
 
 SEED_NAMESPACE = uuid.UUID("5f8c5571-5a67-4fb5-9324-62ab15bb128a")
@@ -237,7 +237,7 @@ def example_tasks() -> list[tuple[str, str, str, list[dict]]]:
     ]
 
 
-def seed_example_tasks(teacher_email: str) -> tuple[int, int]:
+def seed_example_tasks(teacher_email: str, class_id: str) -> tuple[int, int]:
     create_database()
     created_tasks = 0
     skipped_tasks = 0
@@ -247,6 +247,11 @@ def seed_example_tasks(teacher_email: str) -> tuple[int, int]:
             raise ValueError(f"No user found with email {teacher_email!r}; register a teacher account first.")
         if teacher.role != UserRole.TEACHER:
             raise ValueError(f"User {teacher_email!r} is not registered with the teacher role.")
+        school_class = database.get(Class, class_id)
+        if school_class is None:
+            raise ValueError(f"No class found with ID {class_id!r}.")
+        if school_class.teacher_id != teacher.id:
+            raise ValueError(f"Class {class_id!r} is not owned by {teacher_email!r}.")
 
         for key, title, description, exercise_specs in example_tasks():
             task_id = stable_id(f"example-task:{key}")
@@ -259,6 +264,7 @@ def seed_example_tasks(teacher_email: str) -> tuple[int, int]:
 
             payload = TaskWrite.model_validate(
                 {
+                    "class_id": school_class.id,
                     "title": title,
                     "description": description,
                     "due_at": datetime.now(timezone.utc) + timedelta(days=30),
@@ -271,6 +277,7 @@ def seed_example_tasks(teacher_email: str) -> tuple[int, int]:
                 description=payload.description,
                 due_at=payload.due_at,
                 created_by_id=teacher.id,
+                class_id=school_class.id,
                 exercises=[
                     Exercise(
                         id=stable_id(f"example-task:{key}:exercise:{position}"),
@@ -298,9 +305,14 @@ def main() -> int:
         required=True,
         help="Email of an existing teacher account that will own the example tasks.",
     )
+    parser.add_argument(
+        "--class-id",
+        required=True,
+        help="ID of an existing class owned by the teacher.",
+    )
     arguments = parser.parse_args()
     try:
-        created_tasks, skipped_tasks = seed_example_tasks(arguments.teacher_email)
+        created_tasks, skipped_tasks = seed_example_tasks(arguments.teacher_email, arguments.class_id)
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

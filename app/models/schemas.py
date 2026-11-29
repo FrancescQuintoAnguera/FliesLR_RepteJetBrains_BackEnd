@@ -42,6 +42,20 @@ class UserUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=1, max_length=120)
 
 
+class AdminUserCreate(BaseModel):
+    email: EmailStr
+    full_name: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=8, max_length=128)
+    role: UserRole = UserRole.STUDENT
+    is_active: bool = True
+
+
+class AdminUserUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=1, max_length=120)
+    role: UserRole | None = None
+    is_active: bool | None = None
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -174,7 +188,7 @@ class ExerciseInput(BaseModel):
 
 
 class TaskWrite(BaseModel):
-    class_id: str | None = None
+    class_id: str
     title: str = Field(min_length=1, max_length=160)
     description: str = Field(default="", max_length=10000)
     due_at: datetime
@@ -275,6 +289,7 @@ class TaskSubmissionResponse(BaseModel):
     attempt_number: int
     submitted_at: datetime
     grading_status: str
+    grade: float | None = None
     attempts_remaining: int
     feedback: str | None = None
     answers: list[ExerciseSubmissionResponse]
@@ -297,6 +312,7 @@ class TeacherTaskSubmissionResponse(BaseModel):
     attempt_number: int
     submitted_at: datetime
     grading_status: str
+    grade: float | None = None
     feedback: str | None
     answers: list[TeacherExerciseSubmissionResponse]
     graded_at: datetime | None = None
@@ -309,6 +325,7 @@ class ExerciseGradeInput(BaseModel):
 
 
 class TaskGradeInput(BaseModel):
+    grade: float = Field(ge=0, le=10)
     answers: list[ExerciseGradeInput] = Field(min_length=1)
     feedback: str | None = Field(default=None, max_length=4000)
 
