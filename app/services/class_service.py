@@ -46,7 +46,9 @@ class ClassService:
         return self._response(school_class)
 
     def list(self, current_user: User) -> list[ClassResponse]:
-        if current_user.role == UserRole.TEACHER:
+        if current_user.role == UserRole.ADMIN:
+            classes = self.classes.get_all()
+        elif current_user.role == UserRole.TEACHER:
             classes = self.classes.get_all_for_teacher(current_user.id)
         else:
             classes = self.classes.get_all_for_student(current_user.id)
@@ -81,6 +83,11 @@ class ClassService:
     def delete(self, class_id: str, current_user: User) -> None:
         self._require_teacher(current_user)
         school_class = self._get_owned_class(class_id, current_user)
+        if school_class.tasks:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A class cannot be deleted while tasks are assigned to it",
+            )
         self.classes.delete(school_class)
 
     def join(self, payload: ClassJoin, current_user: User) -> JoinedClassResponse:
@@ -118,7 +125,7 @@ class ClassService:
         school_class = self.classes.get_by_id(class_id)
         if school_class is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Class not found")
-        if school_class.teacher_id != current_user.id:
+        if current_user.role != UserRole.ADMIN and school_class.teacher_id != current_user.id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not own this class")
         return school_class
 
@@ -126,6 +133,8 @@ class ClassService:
         school_class = self.classes.get_by_id(class_id)
         if school_class is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Class not found")
+        if current_user.role == UserRole.ADMIN:
+            return school_class
         if current_user.role == UserRole.TEACHER:
             if school_class.teacher_id != current_user.id:
                 raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Class not accessible")
@@ -135,8 +144,8 @@ class ClassService:
 
     @staticmethod
     def _require_teacher(user: User) -> None:
-        if user.role != UserRole.TEACHER:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Teacher role required")
+        if user.role not in {UserRole.TEACHER, UserRole.ADMIN}:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Teacher or administrator role required")
 
     @staticmethod
     def _response(school_class: Class) -> ClassResponse:

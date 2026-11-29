@@ -1,3 +1,6 @@
+# Conexto de desenvolupacion
+context/
+
 # Entornos virtuales (equivalente a node_modules o vendor)
 venv/
 .venv/

@@ -42,6 +42,20 @@ class UserUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=1, max_length=120)
 
 
+class AdminUserCreate(BaseModel):
+    email: EmailStr
+    full_name: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=8, max_length=128)
+    role: UserRole = UserRole.STUDENT
+    is_active: bool = True
+
+
+class AdminUserUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=1, max_length=120)
+    role: UserRole | None = None
+    is_active: bool | None = None
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -173,7 +187,7 @@ class ExerciseInput(BaseModel):
 
 
 class TaskWrite(BaseModel):
-    class_id: str | None = None
+    class_id: str
     title: str = Field(min_length=1, max_length=160)
     description: str = Field(default="", max_length=10000)
     due_at: datetime

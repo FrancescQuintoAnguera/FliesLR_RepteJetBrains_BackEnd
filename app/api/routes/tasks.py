@@ -56,14 +56,14 @@ def update_task(
     return TaskService(database).update_task(task_id, payload, current_user)
 
 
-@router.delete("/{task_id}", status_code=204)
+@router.delete("/{task_id}")
 def delete_task(
     task_id: str,
     current_user: User = Depends(get_current_user),
     database: Session = Depends(get_database),
-):
+) -> dict[str, str]:
     TaskService(database).delete_task(task_id, current_user)
-    return None
+    return {"message": "Task deleted successfully"}
 
 
 @router.post("/{task_id}/submissions", response_model=TaskSubmissionResponse, status_code=201)

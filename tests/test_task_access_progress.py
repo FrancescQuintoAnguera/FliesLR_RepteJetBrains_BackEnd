@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.core.database import Base
-from app.models.domain import Exercise, Task, TaskProgress, User, UserRole
+from app.models.domain import Class, ClassEnrollment, Exercise, Task, TaskProgress, User, UserRole
 from app.models.schemas import (
     ExerciseAnswerInput,
     ExerciseGradeInput,
@@ -47,12 +47,25 @@ class TaskAccessTests(unittest.TestCase):
             password_hash="unused",
             role=UserRole.STUDENT,
         )
+        self.school_class = Class(
+            id="class",
+            name="Class",
+            password_hash="unused",
+            teacher=self.teacher,
+        )
+        self.database.add_all(
+            [
+                ClassEnrollment(id="student-enrollment", school_class=self.school_class, student=self.student),
+                ClassEnrollment(id="second-student-enrollment", school_class=self.school_class, student=self.second_student),
+            ]
+        )
         self.task = Task(
             id="public-task",
             title="Public task",
             description="",
             due_at=datetime.now(timezone.utc) + timedelta(days=1),
             created_by_id=self.teacher.id,
+            school_class=self.school_class,
             exercises=[
                 Exercise(
                     id="exercise",
@@ -67,7 +80,7 @@ class TaskAccessTests(unittest.TestCase):
         self.database.add_all([self.teacher, self.student, self.second_student, self.task])
         self.database.commit()
 
-    def test_student_can_submit_and_view_own_submission_on_unassigned_task(self) -> None:
+    def test_student_can_submit_and_view_own_submission_on_enrolled_class_task(self) -> None:
         service = TaskService(self.database)
         payload = TaskSubmissionCreate(
             answers=[
