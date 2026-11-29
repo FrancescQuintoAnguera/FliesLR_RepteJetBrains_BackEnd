@@ -53,7 +53,7 @@ Executa des de l'arrel del projecte:
 ./.venv/bin/python -m scripts.seed_demo
 ```
 
-El seeder és idempotent i només afegeix dades que falten. Crea comptes per a `demo.admin@example.com`, `demo.teacher@example.com`, `demo.student1@example.com` i `demo.student2@example.com`, una classe, tres tasques amb sis exercicis, dues matrícules, sis lliuraments amb les seves respostes i sis registres de progrés. També permet iniciar sessió amb els comptes de demostració utilitzant les contrasenyes que has configurat. Només s'executa amb bases de dades SQLite i no elimina ni sobreescriu registres existents.
+El seeder és idempotent i només afegeix dades que falten. Crea comptes per a `demo.admin@example.com`, `demo.teacher@example.com`, `demo.student1@example.com` i `demo.student2@example.com`, una classe, tres tasques amb sis exercicis, dues matrícules, sis lliuraments amb les seves respostes, tres notes i sis registres de progrés. També permet iniciar sessió amb els comptes de demostració utilitzant les contrasenyes que has configurat. Només s'executa amb bases de dades SQLite i no elimina ni sobreescriu registres existents.
 
 ## Carregar tasques d'exemple
 

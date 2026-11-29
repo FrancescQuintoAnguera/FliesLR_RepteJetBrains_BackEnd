@@ -45,8 +45,9 @@ def create_user(
 def list_all_users(
     current_user: User = Depends(require_admin),
     database: Session = Depends(get_database),
+    include_inactive: bool = False,
 ):
-    return UserService(database).list_all_users()
+    return UserService(database).list_all_users(include_inactive=include_inactive)
 
 
 @router.patch("/me", response_model=UserResponse)

@@ -114,6 +114,7 @@ class TaskAccessTests(unittest.TestCase):
             self.task.id,
             submission.id,
             TaskGradeInput(
+                grade=8,
                 answers=[ExerciseGradeInput(exercise_id="exercise", is_correct=True, feedback="First comment")],
                 feedback="First submission comment",
             ),
@@ -128,6 +129,7 @@ class TaskAccessTests(unittest.TestCase):
             self.task.id,
             submission.id,
             TaskGradeInput(
+                grade=7.5,
                 answers=[ExerciseGradeInput(exercise_id="exercise", is_correct=False, feedback="Updated comment")],
                 feedback="Updated submission comment",
             ),
@@ -138,7 +140,14 @@ class TaskAccessTests(unittest.TestCase):
         self.assertEqual(updated.answers[0].is_correct, False)
         self.assertEqual(updated.answers[0].feedback, "Updated comment")
         self.assertEqual(updated.feedback, "Updated submission comment")
+        self.assertEqual(updated.grade, 7.5)
         self.assertGreater(updated.graded_at, previous_graded_at)
+        persisted_grade = service.tasks.get_grade(self.task.id, self.student.id)
+        self.assertEqual(float(persisted_grade.grade), 7.5)
+        self.assertEqual(
+            service.get_my_submissions(self.task.id, self.student)[0].grade,
+            7.5,
+        )
 
     def test_students_cannot_list_all_submissions(self) -> None:
         with self.assertRaises(HTTPException) as error:

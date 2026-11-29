@@ -13,6 +13,7 @@ from app.models.domain import (
     ClassEnrollment,
     Exercise,
     ExerciseSubmission,
+    Grade,
     Task,
     TaskProgress,
     TaskSubmission,
@@ -52,6 +53,7 @@ def seed_demo_data(database: Session, passwords: dict[str, str | None]) -> dict[
         "enrollments": 0,
         "tasks": 0,
         "exercises": 0,
+        "grades": 0,
         "submissions": 0,
         "exercise_submissions": 0,
         "progress_records": 0,
@@ -187,6 +189,25 @@ def seed_demo_data(database: Session, passwords: dict[str, str | None]) -> dict[
                     database.add(submission)
                     created["submissions"] += 1
                     database.flush()
+
+                if submission.grading_status == "evaluated":
+                    grade_record = database.scalar(
+                        select(Grade).where(
+                            Grade.task_id == task.id,
+                            Grade.student_id == student.id,
+                        )
+                    )
+                    if grade_record is None:
+                        database.add(
+                            Grade(
+                                id=stable_id(f"grade:{task.id}:{student.id}"),
+                                task_id=task.id,
+                                student_id=student.id,
+                                grade=8.5,
+                                graded_at=submission.graded_at or datetime.now(timezone.utc),
+                            )
+                        )
+                        created["grades"] += 1
 
                 for exercise in task_exercises:
                     existing_answer = database.scalar(

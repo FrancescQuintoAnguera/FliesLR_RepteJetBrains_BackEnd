@@ -130,6 +130,11 @@ class AdminRoleTests(unittest.TestCase):
 
         deleted = service.get_by_id(created.id)
         self.assertFalse(deleted.is_active)
+        self.assertNotIn(created.id, {user.id for user in list_users(self.admin, self.database)})
+        self.assertIn(
+            created.id,
+            {user.id for user in service.list_all_users(include_inactive=True)},
+        )
 
     def test_admin_cannot_delete_the_last_active_administrator(self) -> None:
         with self.assertRaises(HTTPException) as error:
