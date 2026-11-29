@@ -130,6 +130,8 @@ Endpoints disponibles:
 - `POST /api/classes/join`: inscriu un estudiant amb nom i contrasenya.
 - `DELETE /api/classes/{class_id}/membership`: permet abandonar una classe.
 
+Les respostes de classe inclouen `student_count`, el nombre d'estudiants inscrits. El recompte és `0` si encara no hi ha cap estudiant.
+
 Les tasques han d'indicar `class_id`. Els estudiants només poden consultar i lliurar tasques de les classes on estan inscrits.
 
 ## Tasques i exercicis

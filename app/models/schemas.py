@@ -83,6 +83,7 @@ class ClassResponse(BaseModel):
     teacher_id: str
     created_at: datetime
     student_ids: list[str] = Field(default_factory=list)
+    student_count: int
 
 
 class JoinedClassResponse(BaseModel):

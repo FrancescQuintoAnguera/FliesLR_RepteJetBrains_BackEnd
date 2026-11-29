@@ -146,4 +146,5 @@ class ClassService:
             teacher_id=school_class.teacher_id,
             created_at=school_class.created_at.replace(tzinfo=timezone.utc) if school_class.created_at.tzinfo is None else school_class.created_at.astimezone(timezone.utc),
             student_ids=[enrollment.user_id for enrollment in school_class.enrollments],
+            student_count=len(school_class.enrollments),
         )
