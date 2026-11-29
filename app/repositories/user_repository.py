@@ -14,10 +14,17 @@ class UserRepository:
     def get_by_email(self, email: str) -> User | None:
         return self.database.scalar(select(User).where(User.email == email.lower()))
 
-    def get_all(self, *, exclude_user_id: str | None = None) -> list[User]:
+    def get_all(
+        self,
+        *,
+        exclude_user_id: str | None = None,
+        active_only: bool = False,
+    ) -> list[User]:
         statement = select(User).order_by(User.created_at, User.id)
         if exclude_user_id is not None:
             statement = statement.where(User.id != exclude_user_id)
+        if active_only:
+            statement = statement.where(User.is_active.is_(True))
         return list(self.database.scalars(statement))
 
     def create(self, user: User) -> User:

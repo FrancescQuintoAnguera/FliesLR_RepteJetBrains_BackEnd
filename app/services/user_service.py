@@ -30,14 +30,14 @@ class UserService:
         return self.repository.update(user)
 
     def list_visible_users(self) -> list[UserPublicResponse]:
-        users = self.repository.get_all()
+        users = self.repository.get_all(active_only=True)
         return [
             UserPublicResponse(full_name=user.full_name, email=user.email)
             for user in users
         ]
 
-    def list_all_users(self) -> list[User]:
-        return self.repository.get_all()
+    def list_all_users(self, *, include_inactive: bool = False) -> list[User]:
+        return self.repository.get_all(active_only=not include_inactive)
 
     def create_managed_user(self, payload: AdminUserCreate) -> User:
         email = str(payload.email).lower()

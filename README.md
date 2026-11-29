@@ -19,6 +19,17 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
+En Windows (PowerShell), pots fer servir:
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+No cal activar l'entorn virtual si executes Python amb la ruta `.venv\Scripts\python.exe`.
+
 Edita `.env` i configura `JWT_SECRET_KEY` amb un valor aleatori i privat abans d'utilitzar el servei. No comparteixis ni pugis el fitxer `.env`.
 
 ## Arrencar el servei
@@ -26,6 +37,12 @@ Edita `.env` i configura `JWT_SECRET_KEY` amb un valor aleatori i privat abans d
 ```bash
 source .venv/bin/activate
 uvicorn app.main:app --reload
+```
+
+En Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
 Per defecte, el servei escolta a `http://127.0.0.1:8000`.
@@ -53,7 +70,13 @@ Executa des de l'arrel del projecte:
 ./.venv/bin/python -m scripts.seed_demo
 ```
 
-El seeder és idempotent i només afegeix dades que falten. Crea comptes per a `demo.admin@example.com`, `demo.teacher@example.com`, `demo.student1@example.com` i `demo.student2@example.com`, una classe, tres tasques amb sis exercicis, dues matrícules, sis lliuraments amb les seves respostes i sis registres de progrés. També permet iniciar sessió amb els comptes de demostració utilitzant les contrasenyes que has configurat. Només s'executa amb bases de dades SQLite i no elimina ni sobreescriu registres existents.
+En Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.seed_demo
+```
+
+El seeder és idempotent i només afegeix dades que falten. Crea comptes per a `demo.admin@example.com`, `demo.teacher@example.com`, `demo.student1@example.com` i `demo.student2@example.com`, una classe, tres tasques amb sis exercicis, dues matrícules, sis lliuraments amb les seves respostes, tres notes i sis registres de progrés. També permet iniciar sessió amb els comptes de demostració utilitzant les contrasenyes que has configurat. Només s'executa amb bases de dades SQLite i no elimina ni sobreescriu registres existents.
 
 ## Carregar tasques d'exemple
 
@@ -63,6 +86,12 @@ Per carregar únicament les tasques d'exemple, primer registra un usuari amb rol
 python -m scripts.seed_example_tasks \
   --teacher-email teacher@example.com \
   --class-id <class-id>
+```
+
+En Windows (PowerShell), executa-ho en una sola línia:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.seed_example_tasks --teacher-email teacher@example.com --class-id <class-id>
 ```
 
 La classe ha d'existir i pertànyer al professor indicat.
@@ -99,6 +128,12 @@ python -m scripts.seed_admin \
   --email admin@example.com \
   --full-name "Initial Administrator" \
   --password "change-this-password"
+```
+
+En Windows (PowerShell), executa-ho en una sola línia:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.seed_admin --email admin@example.com --full-name "Initial Administrator" --password "change-this-password"
 ```
 
 L'script és idempotent i només actualitza el compte quan ja existeix amb rol `admin`. Els administradors autenticats poden consultar tots els usuaris amb `GET /api/users/admin`, totes les classes amb `GET /api/classes` i totes les tasques amb `GET /api/tasks`.
@@ -329,6 +364,13 @@ La configuració inicial desa SQLite a `app.db`, a l'arrel del projecte. Per esb
 ```bash
 rm -f app.db
 uvicorn app.main:app --reload
+```
+
+En Windows (PowerShell), atura primer el servidor i executa:
+
+```powershell
+Remove-Item .\app.db
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
 La base de dades i les taules es creen quan arrenca l'aplicació. **Aquesta operació elimina permanentment els usuaris i les contrasenyes emmagatzemades de la base local.** Atura primer el servidor si està en funcionament. Si `DATABASE_URL` apunta a una altra ubicació, elimina el fitxer indicat per aquesta configuració, no `app.db`.

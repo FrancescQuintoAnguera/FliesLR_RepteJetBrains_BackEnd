@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 from enum import Enum
 
 from sqlalchemy import (
@@ -9,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     JSON,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -37,6 +39,7 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     created_classes: Mapped[list["Class"]] = relationship(back_populates="teacher", cascade="all, delete-orphan")
     class_enrollments: Mapped[list["ClassEnrollment"]] = relationship(back_populates="student", cascade="all, delete-orphan")
+    grades: Mapped[list["Grade"]] = relationship(back_populates="student", cascade="all, delete-orphan")
 
 
 class Class(Base):
@@ -96,6 +99,24 @@ class Task(Base):
         order_by="Exercise.position",
     )
     submissions: Mapped[list["TaskSubmission"]] = relationship(back_populates="task")
+    grades: Mapped[list["Grade"]] = relationship(back_populates="task", cascade="all, delete-orphan")
+
+
+class Grade(Base):
+    __tablename__ = "grades"
+    __table_args__ = (UniqueConstraint("student_id", "task_id", name="uq_grade_student_task"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    student_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    grade: Mapped[Decimal] = mapped_column(Numeric(4, 2), nullable=False)
+    graded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    student: Mapped[User] = relationship(back_populates="grades")
+    task: Mapped[Task] = relationship(back_populates="grades")
 
 
 class TaskProgress(Base):

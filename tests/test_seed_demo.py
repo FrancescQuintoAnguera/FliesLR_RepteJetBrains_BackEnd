@@ -9,6 +9,7 @@ from app.models.domain import (
     ClassEnrollment,
     Exercise,
     ExerciseSubmission,
+    Grade,
     Task,
     TaskProgress,
     TaskSubmission,
@@ -44,6 +45,7 @@ class DemoSeederTests(unittest.TestCase):
                 "enrollments": 2,
                 "tasks": 3,
                 "exercises": 6,
+                "grades": 3,
                 "submissions": 6,
                 "exercise_submissions": 12,
                 "progress_records": 6,
@@ -55,6 +57,7 @@ class DemoSeederTests(unittest.TestCase):
         self.assertEqual(self._count(ClassEnrollment), 2)
         self.assertEqual(self._count(Task), 3)
         self.assertEqual(self._count(Exercise), 6)
+        self.assertEqual(self._count(Grade), 3)
         self.assertEqual(self._count(TaskSubmission), 6)
         self.assertEqual(self._count(ExerciseSubmission), 12)
         self.assertEqual(self._count(TaskProgress), 6)

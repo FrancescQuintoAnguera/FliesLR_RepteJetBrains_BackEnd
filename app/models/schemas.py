@@ -288,6 +288,7 @@ class TaskSubmissionResponse(BaseModel):
     attempt_number: int
     submitted_at: datetime
     grading_status: str
+    grade: float | None = None
     attempts_remaining: int
     feedback: str | None = None
     answers: list[ExerciseSubmissionResponse]
@@ -310,6 +311,7 @@ class TeacherTaskSubmissionResponse(BaseModel):
     attempt_number: int
     submitted_at: datetime
     grading_status: str
+    grade: float | None = None
     feedback: str | None
     answers: list[TeacherExerciseSubmissionResponse]
     graded_at: datetime | None = None
@@ -322,6 +324,7 @@ class ExerciseGradeInput(BaseModel):
 
 
 class TaskGradeInput(BaseModel):
+    grade: float = Field(ge=0, le=10)
     answers: list[ExerciseGradeInput] = Field(min_length=1)
     feedback: str | None = Field(default=None, max_length=4000)
 

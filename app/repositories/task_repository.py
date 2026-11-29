@@ -1,7 +1,7 @@
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models.domain import ClassEnrollment, ExerciseSubmission, Task, TaskProgress, TaskSubmission, User
+from app.models.domain import ClassEnrollment, ExerciseSubmission, Grade, Task, TaskProgress, TaskSubmission, User
 
 
 class TaskRepository:
@@ -66,6 +66,13 @@ class TaskRepository:
             .options(
                 selectinload(TaskSubmission.answers).selectinload(ExerciseSubmission.exercise),
             )
+        )
+        return self.database.scalar(statement)
+
+    def get_grade(self, task_id: str, student_id: str) -> Grade | None:
+        statement = select(Grade).where(
+            Grade.task_id == task_id,
+            Grade.student_id == student_id,
         )
         return self.database.scalar(statement)
 
